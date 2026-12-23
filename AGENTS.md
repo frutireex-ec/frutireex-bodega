@@ -299,3 +299,14 @@ Antes se cifraba con `tools/privado.py`; el dueño pidió quitar la contraseña.
 - No poner claves (Contífico, Anthropic) ni datos privados en el código. Contífico se conecta en el
   proyecto aparte «Frutireex Contabilidad» cuando llegue la clave.
 - No crear carpetas de versión nuevas (V9…) sin que el dueño lo pida; los cambios van en V8.
+
+
+---
+
+# Entorno de pruebas (`pruebas/`, desde el 22-dic-2026)
+Versión nueva de Rex para bodega, producción y locales. Va aparte de V8 y de `index.html`, que no se tocan hasta que el dueño apruebe el cambio.
+Entra por voz en vivo (Gemini), por el chat de WhatsApp exportado y por fotos o PDF de facturas; todo queda en una hoja de Google privada.
+- Léelo primero: `pruebas/LEEME.md` (carpetas, reglas, cómo probar y armar).
+- Los microagentes son archivos de texto en `pruebas/agentes/`. Las cuentas las hace el código (`app/motor.js`), nunca la IA.
+- Los nombres del equipo, los datos de los locales y el enlace de conexión solo están en la hoja: aquí se usan nombres de ejemplo y «Local 2».
+- Una falla de voz se arregla igual que siempre: primero una prueba que la repita (`pruebas/tests/nucleo.test.mjs`), después el arreglo.

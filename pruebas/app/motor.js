@@ -1,0 +1,150 @@
+/* Rex · motor de inventario.
+   Todo lo que pasa es un EVENTO que nunca se borra (entrada, envio, recepcion, merma, consumo, venta, preparacion, conteo, pedido, decision,
+   aviso, producto, anula). El inventario se vuelve a calcular desde los eventos, en el orden en que pasaron las cosas y no en el que llegaron:
+   una nota de voz de ayer que se importa hoy cae en su lugar, y un conteo posterior la absorbe. La IA nunca suma ni resta: eso se hace aquí.
+
+   Evento: { id, t, tipo, de, a, en, items: [{ p, q, n, e, nota }], ref, resp, obs, fuente, … }   (q siempre en la unidad base del producto) */
+import { r3 } from "./lenguaje.js";
+
+const EPS = 0.0005;
+export const FUERA = ["producto", "dato", "anula"];   // eventos que no son movimientos
+export const TIPOS = {
+  entrada: "Entrada", envio: "Envío", recepcion: "Llegada", merma: "Dañado o botado", consumo: "Consumo", venta: "Venta", preparacion: "Preparación",
+  conteo: "Conteo", pedido: "Pedido", pedido_fin: "Pedido cerrado", decision: "Diferencia resuelta", aviso: "Aviso", producto: "Producto nuevo", anula: "Anulación"
+};
+/* Día de Ecuador (UTC-5, sin horario de verano): AAAA-MM-DD */
+export const diaDe = t => new Date(t - 5 * 3600000).toISOString().slice(0, 10);
+export const horaDe = t => new Date(t - 5 * 3600000).toISOString().slice(11, 16);
+
+/* Un evento está vivo si ninguna anulación viva lo apunta (anular una anulación lo revive). */
+export function vivos(evs) {
+  const contra = new Map(), memo = new Map();
+  evs.forEach(e => { if (e.tipo === "anula" && e.ref) { if (!contra.has(e.ref)) contra.set(e.ref, []); contra.get(e.ref).push(e.id); } });
+  const vivo = id => { if (memo.has(id)) return memo.get(id); memo.set(id, true); const v = !(contra.get(id) || []).some(vivo); memo.set(id, v); return v; };
+  return vivo;
+}
+
+/* cfg = { lugares, productos, autoHoras }   →   estado calculado hasta «ahora» */
+export function calcular(eventos, cfg, ahora = Date.now()) {
+  const lug = cfg.lugares.map(l => l.id), autoMs = (cfg.autoHoras == null ? 12 : cfg.autoHoras) * 3600000;
+  const vistos = new Set(), evs = [];
+  for (const e of eventos) if (e && e.id && !vistos.has(e.id)) { vistos.add(e.id); evs.push(e); }
+  const vivo = vivos(evs);
+  const st = { t: ahora, stock: {}, transito: [], pedidos: [], diferencias: [], conteos: {}, visto: {}, movs: [], salidas: [], prods: {}, costos: {}, avisos: [], n: evs.length };
+  lug.forEach(l => { st.stock[l] = {}; st.conteos[l] = {}; st.visto[l] = {}; });
+  cfg.productos.forEach(p => { st.prods[p.id] = p; });
+  /* productos creados o corregidos por voz: valen desde siempre (así una nota vieja también los reconoce) */
+  evs.filter(e => e.tipo === "producto" && vivo(e.id) && e.prod).sort((a, b) => a.t - b.t).forEach(e => { st.prods[e.prod.id] = Object.assign({}, st.prods[e.prod.id] || {}, e.prod); });
+
+  /* lo que se completó después (quién fue, una observación) se pega al registro original */
+  const datos = new Map(); evs.filter(e => e.tipo === "dato" && vivo(e.id) && e.ref).sort((a, b) => a.t - b.t).forEach(e => { const d = datos.get(e.ref) || {}; if (e.resp) d.resp = e.resp; if (e.obs) d.obs = d.obs ? d.obs + ". " + e.obs : e.obs; datos.set(e.ref, d); });
+  const conLlegada = new Set(evs.filter(e => e.tipo === "recepcion" && vivo(e.id)).map(e => e.ref));
+  const cola = evs.filter(e => vivo(e.id) && e.tipo !== "anula" && e.tipo !== "dato").map(e => datos.has(e.id) ? Object.assign({}, e, datos.get(e.id), { obs: [e.obs, datos.get(e.id).obs].filter(Boolean).join(". ") || undefined }) : e);
+  /* Un envío que nadie confirmó en «autoHoras» se da por recibido completo, a esa hora, y queda marcado. */
+  if (autoMs > 0) evs.forEach(e => { if (e.tipo === "envio" && vivo(e.id) && !e.directo && !conLlegada.has(e.id) && e.t + autoMs <= ahora) cola.push({ id: "auto_" + e.id, tipo: "recepcion", ref: e.id, t: e.t + autoMs, auto: true }); });
+  const orden = { envio: 0, entrada: 0, preparacion: 1, recepcion: 2, conteo: 3 };
+  cola.sort((a, b) => a.t - b.t || (orden[a.tipo] ?? 1) - (orden[b.tipo] ?? 1) || (a.n || 1e9) - (b.n || 1e9) || (a.id < b.id ? -1 : 1));
+
+  const trans = new Map(), peds = new Map(), difs = new Map();
+  const mas = (l, p, q) => { if (!st.stock[l]) return; st.stock[l][p] = r3((st.stock[l][p] || 0) + q); if (q > EPS) st.visto[l][p] = true; };
+  const gasta = (l, p, q, por, e) => { mas(l, p, -q); if (q > EPS || q < -EPS) st.salidas.push({ t: e.t, l, p, q: r3(q), por, ref: e.id }); };
+  const sumar = items => { const m = new Map(); (items || []).forEach(i => { if (i && i.p && isFinite(i.q)) m.set(i.p, r3((m.get(i.p) || 0) + +i.q)); }); return m; };
+
+  for (const e of cola) {
+    const mov = { ev: e, id: e.id, t: e.t, tipo: e.tipo };
+    if (e.tipo === "entrada") { sumar(e.items).forEach((q, p) => mas(e.a, p, q)); (e.items || []).forEach(i => { if (i.costo > 0 && i.q > 0) st.costos[i.p] = r3(i.costo / i.q); }); }
+    else if (e.tipo === "envio") {
+      const m = sumar(e.items); m.forEach((q, p) => mas(e.de, p, -q));
+      if (e.directo) m.forEach((q, p) => mas(e.a, p, q));
+      else trans.set(e.id, { id: e.id, t: e.t, de: e.de, a: e.a, resp: e.resp || "", queda: m, items: e.items, obs: e.obs || "" });
+      if (e.ref && peds.has(e.ref)) { const pd = peds.get(e.ref); m.forEach((q, p) => { if (pd.queda.has(p)) { const r = r3(pd.queda.get(p) - q); if (r > EPS && !e.cierra) pd.queda.set(p, r); else pd.queda.delete(p); } }); pd.atendido = e.id; if (e.cierra || !pd.queda.size) pd.fin = "despachado"; }
+    }
+    else if (e.tipo === "recepcion") {
+      const tr = trans.get(e.ref);
+      if (!tr) { mov.nota = "sin_envio"; st.movs.push(mov); continue; }
+      mov.envio = tr;
+      if (e.rechaza) { tr.queda.forEach((q, p) => mas(tr.de, p, q)); trans.delete(e.ref); }
+      else {
+        const llego = e.items ? sumar(e.items) : new Map(tr.queda), faltan = [];
+        /* lo que llegó de más también salió de donde lo mandaron, aunque nadie lo haya anotado al salir */
+        llego.forEach((q, p) => { mas(tr.a, p, q); const z = r3(q - (tr.queda.get(p) || 0)); if (z > EPS) { mas(tr.de, p, -z); (mov.demas = mov.demas || []).push({ p, q: z }); } });
+        tr.queda.forEach((q, p) => { const f = r3(q - (llego.get(p) || 0)); if (f > EPS) faltan.push({ p, q: f }); });
+        trans.delete(e.ref);
+        if (faltan.length) {
+          mov.faltan = faltan;
+          if (e.falta === "vuelve") faltan.forEach(f => mas(tr.de, f.p, f.q));
+          else if (e.falta === "espera") trans.set(e.ref, Object.assign({}, tr, { queda: new Map(faltan.map(f => [f.p, f.q])), resto: true }));
+          else if (e.falta === "perdido") faltan.forEach(f => st.salidas.push({ t: e.t, l: tr.de, p: f.p, q: f.q, por: "perdido", ref: e.id }));
+          else difs.set(e.id, { id: e.id, t: e.t, de: tr.de, a: tr.a, items: faltan, envio: e.ref });
+        }
+      }
+    }
+    else if (e.tipo === "decision") {
+      const d = difs.get(e.ref);
+      if (d) { difs.delete(e.ref); mov.dif = d;
+        if (e.como === "vuelve") d.items.forEach(f => mas(d.de, f.p, f.q)); else if (e.como === "llego") d.items.forEach(f => mas(d.a, f.p, f.q)); else d.items.forEach(f => st.salidas.push({ t: e.t, l: d.de, p: f.p, q: f.q, por: "perdido", ref: e.id })); }
+    }
+    else if (e.tipo === "merma" || e.tipo === "consumo" || e.tipo === "venta") sumar(e.items).forEach((q, p) => gasta(e.de, p, q, e.tipo, e));
+    else if (e.tipo === "preparacion") { sumar(e.usa).forEach((q, p) => gasta(e.en, p, q, "preparacion", e)); sumar(e.items).forEach((q, p) => mas(e.en, p, q)); }
+    else if (e.tipo === "conteo") {
+      mov.lineas = [];
+      sumar(e.items).forEach((real, p) => {
+        /* lo que venía en camino hacia aquí ya está físicamente en lo contado */
+        trans.forEach((tr, id) => { if (tr.a === e.en && tr.queda.has(p) && tr.t < e.t) { mas(e.en, p, tr.queda.get(p)); tr.queda.delete(p); tr.contado = true; if (!tr.queda.size) trans.delete(id); } });
+        const antes = st.stock[e.en] && st.stock[e.en][p] != null ? st.stock[e.en][p] : null, dif = r3(real - (antes || 0)), primero = !st.conteos[e.en][p];
+        if (st.stock[e.en]) st.stock[e.en][p] = r3(real);
+        if (st.visto[e.en]) st.visto[e.en][p] = true;
+        st.conteos[e.en][p] = { t: e.t, q: r3(real), dif, resp: e.resp || "", id: e.id };
+        mov.lineas.push({ p, antes, real: r3(real), dif, primero });
+        /* lo que falta al contar es lo que se usó o se vendió desde el conteo anterior (el primer conteo solo fija el punto de partida) */
+        if (!primero && Math.abs(dif) > EPS) st.salidas.push({ t: e.t, l: e.en, p, q: r3(-dif), por: "conteo", ref: e.id });
+      });
+    }
+    else if (e.tipo === "pedido") peds.set(e.id, { id: e.id, t: e.t, de: e.de, a: e.a, resp: e.resp || "", items: e.items, queda: sumar(e.items), obs: e.obs || "" });
+    else if (e.tipo === "pedido_fin") { const pd = peds.get(e.ref); if (pd) { pd.fin = e.motivo || "cerrado"; mov.pedido = pd; } }
+    else if (e.tipo === "aviso") st.avisos.push(e);
+    st.movs.push(mov);
+  }
+  const plano = m => [...m.entries()].map(([p, q]) => ({ p, q }));
+  /* si queda completo lo que dijeron, se muestra como lo dijeron: «8 latas», no «8 kg» */
+  const dicho = x => plano(x.queda).map(q => { const o = (x.items || []).filter(i => i.p === q.p); return o.length === 1 && o[0].e && o[0].n != null && Math.abs(o[0].q - q.q) < 0.001 ? Object.assign({}, q, { n: o[0].n, e: o[0].e }) : q; });
+  st.transito = [...trans.values()].map(t => Object.assign({}, t, { queda: dicho(t) }));
+  st.pedidos = [...peds.values()].filter(p => !p.fin && p.queda.size).map(p => Object.assign({}, p, { queda: dicho(p) }));
+  st.diferencias = [...difs.values()];
+  st.anulados = evs.filter(e => !vivo(e.id)).map(e => e.id);
+  st.negativos = []; lug.forEach(l => Object.keys(st.stock[l]).forEach(p => { if (st.stock[l][p] < -EPS) st.negativos.push({ l, p, q: st.stock[l][p] }); }));
+  return st;
+}
+
+/* Mínimo de un producto en un lugar (por lugar o por tipo de lugar) */
+export function minimo(p, lugar) { const m = p.min || {}; return m[lugar.id] != null ? m[lugar.id] : m[lugar.tipo] || 0; }
+export function bajos(st, cfg, lugarId) {
+  const r = [];
+  cfg.lugares.forEach(l => { if (lugarId && l.id !== lugarId) return; Object.values(st.prods).forEach(p => { if (p.act === false) return; const m = minimo(p, l); if (!(m > 0)) return; const hay = st.stock[l.id][p.id]; if (hay == null || !st.visto[l.id][p.id]) return; if (hay < m - EPS) r.push({ l: l.id, p: p.id, hay, min: m, agotado: hay <= EPS }); }); });
+  return r.sort((a, b) => a.hay / a.min - b.hay / b.min);
+}
+/* Lo que se gastó (vendido, usado, preparado, dañado, regalado) entre dos momentos */
+export function gasto(st, desde, hasta, lugarId) {
+  const m = new Map();
+  st.salidas.forEach(s => { if (s.t < desde || s.t >= hasta || (lugarId && s.l !== lugarId)) return; const k = s.l + "|" + s.p, g = m.get(k) || { l: s.l, p: s.p, q: 0, por: {} }; g.q = r3(g.q + s.q); g.por[s.por] = r3((g.por[s.por] || 0) + s.q); m.set(k, g); });
+  return [...m.values()].filter(g => Math.abs(g.q) > EPS).sort((a, b) => b.q - a.q);
+}
+
+/* Revisión antes de guardar. Devuelve avisos; quien registra decide si confirma. No bloquea: lo que ya pasó, pasó. */
+export function revisar(ev, st, cfg) {
+  const av = [], sale = ev.tipo === "envio" || ev.tipo === "merma" || ev.tipo === "consumo" || ev.tipo === "venta" ? ev.de : null, m = new Map();
+  (ev.items || []).forEach(i => m.set(i.p, r3((m.get(i.p) || 0) + i.q)));
+  if (sale) m.forEach((q, p) => { const hay = st.stock[sale][p]; if (hay == null || !st.conteos[sale][p]) av.push({ tipo: "sin_conteo", p, l: sale }); else if (hay + EPS < q) av.push({ tipo: "no_alcanza", p, l: sale, hay, pide: q }); });
+  if (ev.tipo === "preparacion") { const u = new Map(); (ev.usa || []).forEach(i => u.set(i.p, r3((u.get(i.p) || 0) + i.q))); u.forEach((q, p) => { const hay = st.stock[ev.en][p]; if (hay != null && st.conteos[ev.en][p] && hay + EPS < q) av.push({ tipo: "no_alcanza", p, l: ev.en, hay, pide: q }); }); }
+  /* cantidad rara: más del triple de lo más grande que se ha movido de ese producto en ese mismo tipo de movimiento */
+  if (ev.tipo !== "conteo" && ev.tipo !== "pedido") m.forEach((q, p) => {
+    let max = 0, n = 0; st.movs.forEach(x => { if (x.tipo !== ev.tipo) return; (x.ev.items || []).forEach(i => { if (i.p === p) { n++; if (i.q > max) max = i.q; } }); });
+    if (n >= 3 && q > max * 3 + EPS) av.push({ tipo: "mucho", p, q, max });
+  });
+  /* repetido: lo mismo, entre los mismos lugares, en los últimos 10 minutos; o en la última hora y media si llegó por otro lado
+     (lo dijeron a Rex y también lo mandaron por WhatsApp o en una foto) */
+  const huella = x => [x.tipo, x.de || "", x.a || "", x.en || "", (x.items || []).map(i => i.p + ":" + r3(i.q)).sort().join(",")].join("|"), h = huella(ev);
+  const igual = st.movs.find(x => x.ev !== ev && x.id !== ev.id && Math.abs(x.t - ev.t) <= ((x.ev.fuente || "") !== (ev.fuente || "") && [x.ev.fuente, ev.fuente].some(f => f === "whatsapp" || f === "foto" || f === "pdf") ? 90 : 10) * 60000 && huella(x.ev) === h);
+  if (igual) av.push({ tipo: "repetido", ref: igual.id, t: igual.t, resp: igual.ev.resp || "", fuente: igual.ev.fuente || "" });
+  return av;
+}

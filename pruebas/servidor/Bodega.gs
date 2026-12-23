@@ -1,12 +1,12 @@
 /* ═════════ Rex · Bodega, Producción y Locales (ENTORNO DE PRUEBAS) ═════════
- * Servidor de la página https://frutireex-ec.github.io/frutireex-bodega/pruebas/
+ * Entrega la página de Rex (doGet) y atiende lo que la página pide (doPost con ?app=bodega).
  *
  * Vive en el proyecto «Rex Fruti Reex» solo para usar la clave de Gemini que ya está en las propiedades del script:
  * la clave nunca sale de aquí, no se copia ni se muestra. No toca nada del bot de finanzas: tiene su propia hoja
  * («Rex Bodega (PRUEBAS)») y su propia implementación web.
  *
  * En doPost (Código.gs) va una sola línea al comienzo:
- *   if (e && e.parameter && e.parameter.app === 'bodega') return bodegaPost_(e);
+ *   if (e && e.parameter && e.parameter.app === 'bodega') return bodegaPost_(e); if (bodEsBodega_()) return HtmlService.createHtmlOutput('ok');
  *
  * Para empezar: ejecutar una vez «bodegaPreparar». Crea la hoja, sus pestañas y el enlace de conexión (pestaña «Conexión»).
  */
@@ -16,8 +16,11 @@ var BOD = {
   EQUIPOS: 'BODEGA_EQUIPOS',     /* { codigo: nombre } de los equipos que se pueden conectar */
   N: 'BODEGA_N',                 /* cuántos registros hay */
   INV: 'BODEGA_INV_N',           /* hasta qué registro está al día la pestaña Inventario */
+  EPOCA: 'BODEGA_EPOCA',         /* cambia cuando la hoja se vacía para empezar de cero: los equipos se enteran y también empiezan */
+  URL: '',                       /* dirección de la implementación de pruebas (se escribe solo en el editor) */
+  WEB: 'https://frutireex-ec.github.io/frutireex-bodega/pruebas/',   /* donde se publica la página; el enlace de conexión apunta ahí */
   API: 'https://generativelanguage.googleapis.com/v1beta/',
-  PAGINA: 'https://frutireex-ec.github.io/frutireex-bodega/pruebas/',
+  PAGINA: 'rex-bodega-pruebas.html',   /* archivo de Drive con la página: se usa siempre el más nuevo con este nombre */
   VOZ: ['gemini-4-live'],
   TEXTO: ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest'],
   FUERTE: ['gemini-helium', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'],
@@ -34,6 +37,24 @@ var BOD_HOJAS = {
   Ajustes: ['Ajuste', 'Valor', 'Para qué sirve'],
   Eventos: ['Id', 'N', 'Cuándo pasó', 'Tipo', 'Datos', 'Cuándo llegó', 'Equipo']
 };
+
+/* ───────────── Página ───────────── */
+
+function doGet() {
+  return HtmlService.createHtmlOutput(bodPagina_()).setTitle('Rex · Fruti Reex')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1').addMetaTag('mobile-web-app-capable', 'yes').addMetaTag('apple-mobile-web-app-capable', 'yes');
+}
+
+function bodPagina_() {
+  var c = CacheService.getScriptCache(), id = c.get('bod_pagina');
+  if (!id) {
+    var it = DriveApp.searchFiles("title = '" + BOD.PAGINA + "' and trashed = false"), mejor = null, f;
+    while (it.hasNext()) { f = it.next(); if (!mejor || f.getLastUpdated() > mejor.getLastUpdated()) mejor = f; }
+    if (!mejor) return '<p style="font:18px sans-serif;padding:40px">Falta subir la página de Rex.</p>';
+    id = mejor.getId(); c.put('bod_pagina', id, 30);
+  }
+  return DriveApp.getFileById(id).getBlob().getDataAsString('UTF-8');
+}
 
 /* ───────────── Entrada ───────────── */
 
@@ -52,6 +73,9 @@ function bodegaPost_(e) {
   return ContentService.createTextOutput(JSON.stringify(r)).setMimeType(ContentService.MimeType.JSON);
 }
 
+/* La implementación de la bodega no atiende mensajes de Telegram (los del bot llegan a la suya). */
+function bodEsBodega_() { return !!BOD.URL && ScriptApp.getService().getUrl() === BOD.URL; }
+
 function bodEquipo_(k) {
   if (!k || typeof k !== 'string' || k.length < 16) return '';
   var m = JSON.parse(props().getProperty(BOD.EQUIPOS) || '{}');
@@ -59,7 +83,8 @@ function bodEquipo_(k) {
 }
 
 var BOD_OPS = {
-  hola: function () { var c = bodConfig_(); c.ok = true; c.n = bodN_(); c.hora = Date.now(); c.hoja = props().getProperty(BOD.LIBRO) || ''; return c; },
+  hola: function () { var c = bodConfig_(); c.ok = true; c.n = bodN_(); c.hora = Date.now(); c.epoca = bodEpoca_(); c.hoja = props().getProperty(BOD.LIBRO) || ''; return c; },
+  pagina: function () { return { ok: true, html: bodPagina_(), servicio: ScriptApp.getService().getUrl() }; },
   token: function (q) { return bodToken_(q); },
   escuchar: function (q) { return bodEscuchar_(q); },
   ia: function (q) { return bodIA_(q); },
@@ -82,11 +107,12 @@ function bodLibro_() {
   return BOD_SS_;
 }
 function bodHoja_(n) { return bodLibro_().getSheetByName(n); }
+function bodEpoca_() { return props().getProperty(BOD.EPOCA) || '1'; }
 function bodN_() { return parseInt(props().getProperty(BOD.N) || '0', 10) || 0; }
 /* Un texto que empieza con = + - @ se guarda como texto, nunca como fórmula. */
 function bodCelda_(v) {
   if (v == null) return '';
-  if (typeof v === 'number' || typeof v === 'boolean') return v;
+  if (typeof v === 'number' || typeof v === 'boolean' || v instanceof Date) return v;
   v = String(v).slice(0, 45000);
   return /^[=+\-@\t]/.test(v) ? "'" + v : v;
 }
@@ -98,7 +124,7 @@ function bodGuardar_(q, equipo) {
   try {
     var h = bodHoja_('Eventos'), hm = bodHoja_('Movimientos'), n = Math.max(0, h.getLastRow() - 1), ya = {};
     if (n) h.getRange(2, 1, n, 2).getValues().forEach(function (f) { ya[f[0]] = f[1]; });
-    var filas = [], visibles = [], anular = [], ahora = new Date();
+    var filas = [], visibles = [], cambios = [], productos = [], ahora = new Date();
     evs.forEach(function (ev) {
       if (!ev || !ev.id || !ev.tipo) return;
       if (ya[ev.id] != null) { res.asignados[ev.id] = ya[ev.id]; res.repetidos.push(ev.id); return; }
@@ -106,31 +132,47 @@ function bodGuardar_(q, equipo) {
       var visible = ev.filas || []; delete ev.filas;
       ev.eq = equipo;
       filas.push([bodCelda_(ev.id), n, new Date(ev.t), bodCelda_(ev.tipo), JSON.stringify(ev), ahora, bodCelda_(equipo)]);
-      visible.forEach(function (f) { visibles.push(bodAncho_(f, BOD_HOJAS.Movimientos.length)); });
-      if (ev.tipo === 'anula' && ev.ref) anular.push(ev.ref);
+      visible.forEach(function (f) { f[0] = new Date(f[0]); f[1] = new Date(f[1]); f[17] = equipo; visibles.push(bodAncho_(f, BOD_HOJAS.Movimientos.length)); });
+      if ((ev.tipo === 'anula' || ev.tipo === 'dato') && ev.ref) cambios.push(ev);
+      if (ev.tipo === 'producto' && ev.prod && ev.prod.id) productos.push(ev.prod);
     });
     if (filas.length) {
       h.getRange(h.getLastRow() + 1, 1, filas.length, filas[0].length).setValues(filas);
       if (visibles.length) hm.getRange(hm.getLastRow() + 1, 1, visibles.length, visibles[0].length).setValues(visibles);
-      if (anular.length && hm.getLastRow() > 1) {
+      /* anular un registro, o completarle el responsable o una observación, se ve en sus mismas filas */
+      if (cambios.length && hm.getLastRow() > 1) {
         var ids = hm.getRange(2, 17, hm.getLastRow() - 1, 1).getValues();
-        anular.forEach(function (id) { ids.forEach(function (f, i) { if (f[0] === id) hm.getRange(i + 2, 16).setValue('ANULADO'); }); });
+        cambios.forEach(function (c) { ids.forEach(function (f, i) {
+          if (f[0] !== c.ref) return;
+          if (c.tipo === 'anula') hm.getRange(i + 2, 16).setValue('ANULADO');
+          else { if (c.resp) hm.getRange(i + 2, 11).setValue(bodCelda_(c.resp)); if (c.obs) { var o = hm.getRange(i + 2, 12); o.setValue(bodCelda_([o.getValue(), c.obs].filter(String).join('. '))); } }
+        }); });
       }
+      if (productos.length) productos.forEach(bodProducto_);
       SpreadsheetApp.flush();
       props().setProperty(BOD.N, String(n));
     }
-    res.n = n;
+    res.n = n; res.epoca = bodEpoca_();
   } finally { lock.releaseLock(); }
   if (q.desde != null && res.n > q.desde + filas.length) res.nuevos = bodLeer_(q.desde).filter(function (x) { return !(x.id in res.asignados); });
   return res;
+}
+
+/* Un producto que se agregó por voz, o un empaque que se aprendió, queda en la pestaña «Productos» para que lo revisen. */
+function bodProducto_(p) {
+  var h = bodHoja_('Productos'), u = h.getLastRow(), ids = u > 1 ? h.getRange(2, 1, u - 1, 1).getValues().map(function (f) { return String(f[0]); }) : [], i = ids.indexOf(p.id);
+  var emp = (p.e || []).map(function (e) { return e[0] + ' = ' + String(e[1]).replace('.', ','); }).join('; ');
+  if (i >= 0) { if (emp) h.getRange(i + 2, 5).setValue(bodCelda_(emp)); }
+  else if (p.n) h.appendRow([p.id, p.n, 'Otros', p.u || 'u', emp, (p.sin || []).join(', '), '', '', '', '', 'SÍ'].map(bodCelda_));
+  CacheService.getScriptCache().remove('bod_config');
 }
 
 function bodAncho_(f, ancho) { var r = []; for (var i = 0; i < ancho; i++) r.push(bodCelda_(f[i])); return r; }
 
 function bodTraer_(q) {
   var n = bodN_(), desde = Math.max(0, parseInt(q.desde, 10) || 0);
-  if (n <= desde) return { ok: true, n: n, nuevos: [] };
-  return { ok: true, n: n, nuevos: bodLeer_(desde) };
+  if (n <= desde) return { ok: true, n: n, nuevos: [], epoca: bodEpoca_() };
+  return { ok: true, n: n, nuevos: bodLeer_(desde), epoca: bodEpoca_() };
 }
 
 function bodLeer_(desde) {
@@ -261,7 +303,7 @@ function bodIA_(q) {
   var cadena = q.nivel === 'fuerte' ? BOD.FUERTE : BOD.TEXTO, ultimo;
   for (var vuelta = 0; vuelta < 2; vuelta++) {
     for (var i = 0; i < cadena.length; i++) {
-      var pensar = opcionesPensar(cadena[i]);
+      var pensar = (q.pensar ? [{ thinkingLevel: String(q.pensar) }] : []).concat(opcionesPensar(cadena[i]));
       for (var j = 0; j < pensar.length; j++) {
         var g = { temperature: q.temp == null ? 0 : q.temp, maxOutputTokens: q.max || 8192 };
         if (pensar[j]) g.thinkingConfig = pensar[j];
@@ -270,6 +312,11 @@ function bodIA_(q) {
         if (q.sistema) cuerpo.systemInstruction = { parts: [{ text: q.sistema }] };
         if (q.herramientas) { cuerpo.tools = [{ functionDeclarations: q.herramientas }]; if (q.modo) cuerpo.toolConfig = { functionCallingConfig: { mode: q.modo } }; }
         var res = bodGemini_('models/' + cadena[i] + ':generateContent', cuerpo), cod = res.getResponseCode();
+        /* los chats y las facturas pueden esperar: si el mejor modelo pide una pausa, se le espera antes de pasar al siguiente, que entiende menos */
+        for (var e = 0; q.paciente && !i && !vuelta && e < 2 && (cod === 503 || (cod === 429 && !/PerDay/i.test(res.getContentText()))); e++) {
+          var pausa = res.getContentText().match(/"retryDelay":\s*"(\d+)/); Utilities.sleep(1000 * Math.min(20, pausa ? +pausa[1] + 1 : e ? 12 : 5));
+          res = bodGemini_('models/' + cadena[i] + ':generateContent', cuerpo); cod = res.getResponseCode();
+        }
         if (cod === 200) {
           var o = JSON.parse(res.getContentText()), c = (o.candidates || [])[0] || {}, ps = ((c.content || {}).parts || []);
           return { ok: true, modelo: cadena[i], partes: ps, texto: ps.filter(function (p) { return !p.thought && p.text; }).map(function (p) { return p.text; }).join('').trim(), fin: c.finishReason || '', uso: (o.usageMetadata || {}).totalTokenCount || 0 };
@@ -308,6 +355,19 @@ function bodegaPreparar() {
   Logger.log('Hoja lista: ' + ss.getUrl());
 }
 
+/* Empezar de cero: borra todos los registros (Movimientos, Inventario, Documentos y Eventos). Lugares, Personas, Productos y Ajustes se quedan.
+   Se ejecuta a mano desde el editor. Los equipos conectados se vacían solos en menos de un minuto. */
+function bodegaVaciar() {
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    ['Movimientos', 'Inventario', 'Documentos', 'Eventos'].forEach(function (n) { var h = bodHoja_(n), u = h.getLastRow(); if (n === 'Inventario') { h.clearContents(); h.getRange(1, 1).setValue('Producto'); } else if (u > 1) h.getRange(2, 1, u - 1, h.getLastColumn()).clearContent(); });
+    var p = props(); p.setProperty(BOD.N, '0'); p.deleteProperty(BOD.INV); p.setProperty(BOD.EPOCA, String(Date.now())); SpreadsheetApp.flush();
+  } finally { lock.releaseLock(); }
+  Logger.log('Hoja vacía. Lugares, Personas, Productos y Ajustes siguen igual.');
+}
+/* Vuelve a poner la lista de productos que trae la página (borra lo editado en «Productos»). */
+function bodegaRenovarProductos() { var h = bodHoja_('Productos'), u = h.getLastRow(); if (u > 1) h.getRange(2, 1, u - 1, h.getLastColumn()).clearContent(); CacheService.getScriptCache().remove('bod_config'); Logger.log('Listo: la próxima vez que se abra la página se llenan otra vez.'); }
+
 function bodegaLeeme_(ss) {
   var h = ss.getSheetByName('Léeme') || ss.insertSheet('Léeme', 0);
   h.clear();
@@ -336,6 +396,27 @@ function bodegaConectar_(direccion, nombre) {
     h.setColumnWidth(1, 180); h.setColumnWidth(2, 620); h.setColumnWidth(3, 140); h.setFrozenRows(1);
   }
   var datos = Utilities.base64EncodeWebSafe(JSON.stringify({ u: direccion, k: k })).replace(/=+$/, '');
-  h.appendRow([m[k], BOD.PAGINA + '#c=' + datos, new Date()]);
+  h.appendRow([m[k], (BOD.WEB || direccion) + '#c=' + datos, new Date()]);
   return 'Enlace creado en la pestaña Conexión';
 }
+
+/* Prueba rápida desde el editor: ¿la clave sirve para voz en vivo, texto y transcripción? No muestra ninguna llave. */
+function bodegaProbar() {
+  var t = bodToken_({}); Logger.log('Voz en vivo: ' + (t.ok ? 'sí (' + t.modelo + ')' : JSON.stringify(t)));
+  var r = bodIA_({ sistema: 'Responde en una palabra.', contents: [{ role: 'user', parts: [{ text: '¿Capital del Ecuador?' }] }], max: 200 });
+  Logger.log('Texto: ' + JSON.stringify(r).slice(0, 300));
+  var it = DriveApp.searchFiles("title = 'rex-prueba-audio' and trashed = false");
+  if (it.hasNext()) {
+    var b = it.next().getBlob(), o = bodEscuchar_({ audio: Utilities.base64Encode(b.getBytes()), mime: b.getContentType(), vocabulario: ['frutilla', 'balde', 'chantilly', 'producción', 'bodega'] });
+    Logger.log('Transcripción: ' + JSON.stringify(o).slice(0, 700));
+  }
+}
+
+/* Anula todos los enlaces anteriores y crea uno nuevo. Úsalo si un enlace se compartió por error o se perdió un equipo. */
+function bodegaCambiarEnlace() {
+  props().deleteProperty(BOD.EQUIPOS);
+  var h = bodLibro_().getSheetByName('Conexión'), u = h ? h.getLastRow() : 0; if (u > 1) h.getRange(2, 1, u - 1, h.getLastColumn()).clearContent();
+  Logger.log(bodegaConectar_(BOD.URL, 'Computadoras y celulares'));
+}
+/* Crea un enlace de conexión nuevo (pestaña «Conexión»). */
+function bodegaCrearEnlace() { Logger.log(bodegaConectar_(BOD.URL, 'Equipo de pruebas')); }
