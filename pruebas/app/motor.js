@@ -85,7 +85,11 @@ export function calcular(eventos, cfg, ahora = Date.now()) {
         if (e.como === "vuelve") d.items.forEach(f => mas(d.de, f.p, f.q)); else if (e.como === "llego") d.items.forEach(f => mas(d.a, f.p, f.q)); else d.items.forEach(f => st.salidas.push({ t: e.t, l: d.de, p: f.p, q: f.q, por: "perdido", ref: e.id })); }
     }
     else if (e.tipo === "merma" || e.tipo === "consumo" || e.tipo === "venta") sumar(e.items).forEach((q, p) => gasta(e.de, p, q, e.tipo, e));
-    else if (e.tipo === "preparacion") { sumar(e.usa).forEach((q, p) => gasta(e.en, p, q, "preparacion", e)); sumar(e.items).forEach((q, p) => mas(e.en, p, q)); }
+    else if (e.tipo === "preparacion") {
+      sumar(e.usa).forEach((q, p) => gasta(e.en, p, q, "preparacion", e));
+      /* lo que se lava o se pica no aparece de la nada: «hay» = de lo que ya había, «ya» = estaba ahí sin anotar, un lugar = lo trajeron de allá */
+      (e.items || []).forEach(i => { if (!i || !i.p || !isFinite(i.q)) return; if (!i.o) mas(e.en, i.p, i.q); else if (st.stock[i.o]) { mas(i.o, i.p, -i.q); mas(e.en, i.p, i.q); } else { const h = Math.max(0, (st.stock[e.en] || {})[i.p] || 0); mas(e.en, i.p, i.o === "ya" && i.q > h ? r3(i.q - h) : 0); } });
+    }
     else if (e.tipo === "conteo") {
       mov.lineas = [];
       sumar(e.items).forEach((real, p) => {
@@ -112,6 +116,8 @@ export function calcular(eventos, cfg, ahora = Date.now()) {
   st.pedidos = [...peds.values()].filter(p => !p.fin && p.queda.size).map(p => Object.assign({}, p, { queda: dicho(p) }));
   st.diferencias = [...difs.values()];
   st.anulados = evs.filter(e => !vivo(e.id)).map(e => e.id);
+  /* quién anuló o corrigió cada registro, y cuándo */
+  st.anulo = {}; evs.forEach(e => { if (e.tipo === "anula" && e.ref && vivo(e.id)) st.anulo[e.ref] = { t: e.t, resp: (datos.get(e.id) || {}).resp || e.resp || "", obs: e.obs || "", id: e.id }; });
   st.negativos = []; lug.forEach(l => Object.keys(st.stock[l]).forEach(p => { if (st.stock[l][p] < -EPS) st.negativos.push({ l, p, q: st.stock[l][p] }); }));
   return st;
 }

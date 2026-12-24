@@ -78,7 +78,9 @@ function bodEsBodega_() { return !!BOD.URL && ScriptApp.getService().getUrl() ==
 
 function bodEquipo_(k) {
   if (!k || typeof k !== 'string' || k.length < 16) return '';
-  var m = JSON.parse(props().getProperty(BOD.EQUIPOS) || '{}');
+  var c = CacheService.getScriptCache(), g = c.get('bod_equipos');
+  if (!g) { g = props().getProperty(BOD.EQUIPOS) || '{}'; c.put('bod_equipos', g, 300); }
+  var m = JSON.parse(g);
   return Object.prototype.hasOwnProperty.call(m, k) ? (m[k] || 'Equipo') : '';
 }
 
@@ -107,8 +109,16 @@ function bodLibro_() {
   return BOD_SS_;
 }
 function bodHoja_(n) { return bodLibro_().getSheetByName(n); }
-function bodEpoca_() { return props().getProperty(BOD.EPOCA) || '1'; }
-function bodN_() { return parseInt(props().getProperty(BOD.N) || '0', 10) || 0; }
+/* Cada equipo pregunta cada pocos segundos si hay algo nuevo: eso se contesta de la memoria rápida, sin tocar la hoja. */
+function bodRapido_() {
+  var c = CacheService.getScriptCache(), g = c.get('bod_estado');
+  if (g) return JSON.parse(g);
+  var p = props().getProperties(), r = { n: parseInt(p[BOD.N] || '0', 10) || 0, epoca: p[BOD.EPOCA] || '1', inv: parseInt(p[BOD.INV] || '-1', 10) };
+  c.put('bod_estado', JSON.stringify(r), 120); return r;
+}
+function bodAnotar_(que) { var r = bodRapido_(); Object.keys(que).forEach(function (k) { r[k] = que[k]; }); CacheService.getScriptCache().put('bod_estado', JSON.stringify(r), 120); }
+function bodEpoca_() { return bodRapido_().epoca; }
+function bodN_() { return bodRapido_().n; }
 /* Un texto que empieza con = + - @ se guarda como texto, nunca como fórmula. */
 function bodCelda_(v) {
   if (v == null) return '';
@@ -143,8 +153,8 @@ function bodGuardar_(q, equipo) {
       if (cambios.length && hm.getLastRow() > 1) {
         var ids = hm.getRange(2, 17, hm.getLastRow() - 1, 1).getValues();
         cambios.forEach(function (c) { ids.forEach(function (f, i) {
-          if (f[0] !== c.ref) return;
-          if (c.tipo === 'anula') hm.getRange(i + 2, 16).setValue('ANULADO');
+          if (f[0] !== (c.tipo === 'dato' && c.de ? c.de : c.ref)) return; /* un «dato» con «de» dice quién anuló ese registro */
+          if (c.tipo === 'anula' || c.de) hm.getRange(i + 2, 16).setValue('ANULADO' + (c.resp ? ' por ' + bodCelda_(c.resp) : ''));
           else { if (c.resp) hm.getRange(i + 2, 11).setValue(bodCelda_(c.resp)); if (c.obs) { var o = hm.getRange(i + 2, 12); o.setValue(bodCelda_([o.getValue(), c.obs].filter(String).join('. '))); } }
         }); });
       }
@@ -152,7 +162,8 @@ function bodGuardar_(q, equipo) {
       SpreadsheetApp.flush();
       props().setProperty(BOD.N, String(n));
     }
-    res.n = n; res.epoca = bodEpoca_();
+    if (n !== bodN_()) bodAnotar_({ n: n });
+    res.n = n; res.epoca = bodEpoca_(); res.inv = bodRapido_().inv;
   } finally { lock.releaseLock(); }
   if (q.desde != null && res.n > q.desde + filas.length) res.nuevos = bodLeer_(q.desde).filter(function (x) { return !(x.id in res.asignados); });
   return res;
@@ -170,9 +181,8 @@ function bodProducto_(p) {
 function bodAncho_(f, ancho) { var r = []; for (var i = 0; i < ancho; i++) r.push(bodCelda_(f[i])); return r; }
 
 function bodTraer_(q) {
-  var n = bodN_(), desde = Math.max(0, parseInt(q.desde, 10) || 0);
-  if (n <= desde) return { ok: true, n: n, nuevos: [], epoca: bodEpoca_() };
-  return { ok: true, n: n, nuevos: bodLeer_(desde), epoca: bodEpoca_() };
+  var e = bodRapido_(), desde = Math.max(0, parseInt(q.desde, 10) || 0);
+  return { ok: true, n: e.n, nuevos: e.n <= desde ? [] : bodLeer_(desde), epoca: e.epoca, inv: e.inv };
 }
 
 function bodLeer_(desde) {
@@ -194,7 +204,7 @@ function bodInventario_(q) {
     h.getRange(1, 1, filas.length, q.cab.length).setValues(filas);
     h.getRange(1, 1, 1, h.getMaxColumns()).setFontWeight('bold').setBackground('#1f7a3d').setFontColor('#ffffff');
     h.setFrozenRows(1); h.setFrozenColumns(1);
-    props().setProperty(BOD.INV, String(q.n));
+    props().setProperty(BOD.INV, String(q.n)); bodAnotar_({ inv: q.n });
     return { ok: true };
   } finally { lock.releaseLock(); }
 }
@@ -361,7 +371,7 @@ function bodegaVaciar() {
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     ['Movimientos', 'Inventario', 'Documentos', 'Eventos'].forEach(function (n) { var h = bodHoja_(n), u = h.getLastRow(); if (n === 'Inventario') { h.clearContents(); h.getRange(1, 1).setValue('Producto'); } else if (u > 1) h.getRange(2, 1, u - 1, h.getLastColumn()).clearContent(); });
-    var p = props(); p.setProperty(BOD.N, '0'); p.deleteProperty(BOD.INV); p.setProperty(BOD.EPOCA, String(Date.now())); SpreadsheetApp.flush();
+    var p = props(); p.setProperty(BOD.N, '0'); p.deleteProperty(BOD.INV); p.setProperty(BOD.EPOCA, String(Date.now())); CacheService.getScriptCache().remove('bod_estado'); SpreadsheetApp.flush();
   } finally { lock.releaseLock(); }
   Logger.log('Hoja vacía. Lugares, Personas, Productos y Ajustes siguen igual.');
 }
@@ -389,7 +399,7 @@ function bodegaLeeme_(ss) {
 /* Después de publicar: se le pasa la dirección de la implementación y deja el enlace de conexión en la pestaña «Conexión». */
 function bodegaConectar_(direccion, nombre) {
   var p = props(), m = JSON.parse(p.getProperty(BOD.EQUIPOS) || '{}'), k = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '').slice(0, 40);
-  m[k] = nombre || 'Equipo'; p.setProperty(BOD.EQUIPOS, JSON.stringify(m));
+  m[k] = nombre || 'Equipo'; p.setProperty(BOD.EQUIPOS, JSON.stringify(m)); CacheService.getScriptCache().remove('bod_equipos');
   var ss = bodLibro_(), h = ss.getSheetByName('Conexión') || ss.insertSheet('Conexión', 1);
   if (!h.getLastRow()) {
     h.getRange(1, 1, 1, 3).setValues([['Equipo', 'Enlace de conexión (privado)', 'Creado']]).setFontWeight('bold').setBackground('#1f7a3d').setFontColor('#ffffff');
@@ -414,7 +424,7 @@ function bodegaProbar() {
 
 /* Anula todos los enlaces anteriores y crea uno nuevo. Úsalo si un enlace se compartió por error o se perdió un equipo. */
 function bodegaCambiarEnlace() {
-  props().deleteProperty(BOD.EQUIPOS);
+  props().deleteProperty(BOD.EQUIPOS); CacheService.getScriptCache().remove('bod_equipos');
   var h = bodLibro_().getSheetByName('Conexión'), u = h ? h.getLastRow() : 0; if (u > 1) h.getRange(2, 1, u - 1, h.getLastColumn()).clearContent();
   Logger.log(bodegaConectar_(BOD.URL, 'Computadoras y celulares'));
 }

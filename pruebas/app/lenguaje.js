@@ -143,6 +143,8 @@ export function comoSeDijo(p, it) {
 }
 
 /* ───────────── Búsqueda de productos ───────────── */
+/* Como suena, no como se escribe: «Queila» y «Keyla», «Talia» y «Thalía» */
+export const suenaA = x => norm(x).replace(/ /g, "").replace(/qu/g, "k").replace(/gu(?=[ei])/g, "g").replace(/c(?=[ei])/g, "s").replace(/ch/g, "x").replace(/c/g, "k").replace(/z/g, "s").replace(/v/g, "b").replace(/h/g, "").replace(/^j(?=u)/, "y").replace(/ll/g, "y").replace(/y(?![aeiou])/g, "i").replace(/(.)\1+/g, "$1");
 export function distancia(a, b, tope) {
   if (a === b) return 0; if (Math.abs(a.length - b.length) > tope) return tope + 1;
   let ant = Array.from({ length: b.length + 1 }, (_, i) => i), ant2 = null;

@@ -39,7 +39,7 @@ export function crearAgentes({ skills, ctx, nube, H }) {
     if (st.pedidos.length) t.push("Pedidos sin despachar: " + st.pedidos.slice(0, 6).map(p => H.habla(p.a).art + " pide " + H.resumenItems(p.queda) + " " + H.habla(p.de).a).join("; ") + ".");
     if (st.diferencias.length) t.push("Diferencias por resolver: " + st.diferencias.slice(0, 4).map(d => "falta " + H.resumenItems(d.items) + " " + H.habla(d.a).en).join("; ") + ".");
     const b = l ? bajos(st, cfg(), l).slice(0, 8) : []; if (b.length) t.push("Bajo el mínimo aquí: " + b.map(x => H.nombreCorto(H.producto(x.p))).join(", ") + ".");
-    const u = st.movs.filter(m => m.tipo !== "producto").slice(-4).reverse(); if (u.length) t.push("Últimos registros: " + u.map(m => horaDe(m.t) + " " + H.describir(m, true) + (m.ev.resp ? " (" + m.ev.resp + ")" : "")).join("; ") + ".");
+    const u = st.movs.filter(m => m.tipo !== "producto").slice(-4).reverse(); if (u.length) t.push("Últimos registros: " + u.map(m => horaDe(m.t) + " " + H.describir(m, true)).join("; ") + "."); /* sin nombres: el responsable se pregunta cada vez */
     return t.join("\n");
   }
   const deLugar = l => { const x = cfg().lugares.find(z => z.id === l); return x ? SK[x.tipo] : null; };
@@ -60,30 +60,53 @@ export function crearAgentes({ skills, ctx, nube, H }) {
   }
 
   /* ───────────── Conversación por escrito (y respaldo cuando no hay voz en vivo) ───────────── */
-  let hist = [];
+  let hist = [], hiloT = [];
   async function conversar(texto) {
+    let cerro = false; const sigue = () => { hiloT = cerro ? [] : hiloT.concat(texto).slice(-3); };
     hist.push({ role: "user", parts: [{ text: texto }] }); if (hist.length > 24) hist = hist.slice(-24); while (hist.length && (hist[0].role !== "user" || !hist[0].parts[0].text)) hist.shift();
     const pasos = [];
     for (let v = 0; v < 5; v++) {
       const r = await nube.pedir("ia", { sistema: instruccionVoz(), contents: hist, herramientas: herramientasVoz(), temp: 0.2, max: 2048 }); if (!r.ok) { hist.pop(); throw new Error(r.msj || "Sin respuesta"); }
-      hist.push({ role: "model", parts: r.partes }); const fs = r.partes.filter(p => p.functionCall); if (!fs.length) return { texto: r.texto, pasos };
-      const res = fs.map(p => { const f = p.functionCall, o = guardia(f.name, f.args || {}, texto, hist.filter(h => h.role === "user" && h.parts[0].text).slice(-3, -1).map(h => h.parts[0].text).join(" . ")) || usar(f.name, f.args || {}); pasos.push({ n: f.name, a: f.args, r: o }); return { functionResponse: { name: f.name, id: f.id, response: o } }; }); hist.push({ role: "user", parts: res });
-      if (fs.some(p => p.functionCall.name === "terminar")) return { texto: "", pasos };
+      hist.push({ role: "model", parts: r.partes }); const fs = r.partes.filter(p => p.functionCall); if (!fs.length) { sigue(); const u = pasos.length && pasos[pasos.length - 1].r, falta = u && u.pregunta && !/\?/.test(r.texto || "") ? " " + u.pregunta : ""; return { texto: (r.texto || "") + falta, pasos }; }
+      const res = fs.map(p => { const f = p.functionCall; dichoAhora = texto; const o = guardia(f.name, f.args || {}, texto, hiloT.join(" . ")) || usar(f.name, f.args || {}); dichoAhora = ""; if (o.ok && CAMBIA.has(f.name)) cerro = true; pasos.push({ n: f.name, a: f.args, r: o }); return { functionResponse: { name: f.name, id: f.id, response: paraDecir(o) } }; }); hist.push({ role: "user", parts: res });
+      if (fs.some(p => p.functionCall.name === "terminar")) { sigue(); return { texto: "", pasos }; }
     }
+    sigue();
     return { texto: pasos.length ? (pasos[pasos.length - 1].r.decir || pasos[pasos.length - 1].r.pregunta || "") : "", pasos };
   }
   function usar(n, a) { try { if (!SK.voz.herramientas.includes(n) || typeof H[n] !== "function") return { ok: false, error: "Esa herramienta no existe." }; return H[n](a || {}); } catch (e) { console.error(e); return { ok: false, error: "Algo falló al registrar; pide que lo repitan." }; } }
 
   /* A la voz se le pasan las cantidades en letras, para que diga exactamente eso y no lo que creyó oír. */
   const enVoz = r => { const o = {}; ["ok", "requiere", "falta", "pista", "error"].forEach(k => { if (r[k] !== undefined) o[k] = r[k]; }); ["decir", "quedan", "alerta", "diferencias", "pregunta"].forEach(k => { if (r[k]) o[k] = hablado(r[k]); }); if (r.datos && r.datos.length) o.datos = r.datos.slice(0, 25); if (r.envios) o.envios = r.envios; return o; };
+  /* Lo que recibe la voz: un solo texto para decir, que ya termina en la pregunta. Separado en partes, a veces se olvidaba de preguntar. */
+  const paraDecir = v => { const o = {}; ["ok", "requiere", "pista", "error", "datos", "envios"].forEach(k => { if (v[k] !== undefined) o[k] = v[k]; }); o.di = [v.decir, v.quedan, v.alerta, v.diferencias, v.pregunta].filter(Boolean).join(" "); return o; };
   let dichoHoy = [], dichoAhora = ""; ctx.dicho = () => dichoAhora;
   /* ── El segundo oído ── Gemini entiende el audio por un lado y lo transcribe por otro. Antes de guardar se comparan los dos:
      si el agente puso una medida que nadie dijo se quita, y si los dos oyeron cantidades distintas, se pregunta. */
   const AFIRMA = /\b(si+|claro|dale|correcto|exacto|eso|asi|confirm[a-z]*|hazlo|igual|ok|okey|okay|ya|listo|aja|bueno|anota[a-z]*|registra[a-z]*|de una|esta bien|obvio|simon|cierto|perfecto|por favor)\b/;
+  /* ── El nombre ── Cada registro tiene su responsable y puede ser otro cada vez. El agente recuerda toda la conversación y podría repetir el de antes:
+     por eso el nombre solo vale si se dijo en ESTE pedido. Si no se dijo, se borra y Rex lo pregunta. */
+  const CAMBIA = new Set(["registrar", "recibir", "despachar", "resolver", "contar", "corregir", "avisar", "responsable"]);
+  const PRESENTA = /\b(soy|habla|me llamo|mi nombre es|a nombre de|responsables?|encargad[oa]s?|a cargo|llev[oa]|llevan|llevaron|lo manda|la manda|va con|van con|manda con|mand[oe] con|con (el|la|don|dona) [a-z]{3,}|fue (el |la |don |dona )?[a-z]{4,}|(lo|la|los|las) (hizo|hace|recibio|conto|preparo|trajo|saco|mando)|sor[a-z]{3,})\b/;
+  const formas = n => { const p = (cfg().personas || []).find(x => x.n === n); return [n, ...((p && p.ap) || [])].map(x => norm(x).split(" ")[0]).filter(x => x.length > 1); };
+  const suena = (w, f) => w === f || (f.length > 3 && Math.abs(w.length - f.length) <= 2 && distancia(w, f, f.length > 4 ? 2 : 1) <= (f.length > 4 ? 2 : 1));
+  const loDijo = (n, t) => { const w = norm(t).split(" "); return formas(n).some(f => w.some(x => suena(x, f))); };
+  /* «el mismo» solo si lo dijeron de una persona: «para el mismo local» no cuenta */
+  const MISMO = /\b(el|la) mism[oa]( de antes| persona| responsable| encargad[oa])?$|\b(el|la) mism[oa] (de antes|persona|responsable|encargad[oa])\b|\b(lleva|llevo|fue|es|responsable|hizo) (el|la) mism[oa]\b/;
+  let fraseHecha = null;
+  function elNombre(n, a, oyo, hilo) {
+    const k = n === "responsable" ? "nombre" : "responsable", todo = [hilo, oyo].filter(Boolean).join(" . "), t = norm(todo), dice = norm(a[k] || ""); if (n !== "responsable" && /^(el|la|los|las) mism[oa]|^igual\b/.test(dice) && !MISMO.test(t)) delete a.responsable; const x = dice && !/^(el|la|los|las) mism[oa]|^igual|^yo\b|^(no se|nadie)/.test(dice) ? H.persona(a[k]) : "";
+    if (n === "responsable") { /* contestaron un nombre; si es la misma frase del registro y ahí no está, nadie lo dijo todavía */
+      if (x && oyo && fraseHecha === norm(oyo) && !loDijo(x, oyo) && !PRESENTA.test(norm(oyo))) return { ok: false, pregunta: "¿Quién es el responsable?", oido: true }; return null;
+    }
+    if (x && (t ? !loDijo(x, todo) && !PRESENTA.test(t) : x === H.ultimoResponsable())) delete a.responsable;
+    /* «lo lleva Saúl», «soy Luis»: si es del equipo y el agente se olvidó de pasarlo */
+    if (!a.responsable && t) { const busca = re => { const m = t.match(re), q = m && (cfg().personas || []).find(z => formas(z.n).includes(m[1])); return q ? q.n : ""; }, soy = /\b(?:soy|me llamo|habla|mi nombre es|aqui) (?:el |la |don |dona )?([a-z]+)/, va = /\b(?:lleva|llevo|va con|manda con|mando con|mande con|con) (?:el |la |don |dona )?([a-z]+)/; const q = (n === "registrar" || n === "despachar" ? busca(va) : "") || busca(soy); if (q) a.responsable = q; else delete a.responsable; }
+    fraseHecha = norm(oyo || ""); return null;
+  }
   function guardia(n, a, oyo, hilo) {
     if (oyo && a.confirmado && !AFIRMA.test(norm(oyo))) a.confirmado = false; /* nadie dijo que sí */
-    /* «soy Luis»: aunque el agente no lo pase, si es del equipo queda como quien habla */
-    if (oyo && ctx.ponerPersona) { const m = norm(oyo).match(/\b(?:soy|me llamo|habla|aqui) (?:el |la |don |dona )?([a-z]+)/), q = m && (cfg().personas || []).find(x => [x.n, ...(x.ap || [])].some(z => norm(z).split(" ")[0] === m[1])); if (q) ctx.ponerPersona(q.n); }
+    if (CAMBIA.has(n)) { const p = elNombre(n, a, oyo, hilo); if (p) return p; }
     if (!oyo || !["registrar", "contar", "recibir", "corregir"].includes(n)) return null; IDX = indice(Object.values(H.estado().prods)); const todo = [hilo, oyo].filter(Boolean).join(" . "), t = norm(oyo), tp = norm(a.tipo), lug = (n === "registrar" ? (tp === "entrada" ? a.a || "bodega" : tp === "envio" ? a.de : tp === "pedido" ? a.de || "bodega" : a.de || a.a) : a.lugar) || "", l = buscarLugar(cfg().lugares, lug) || ctx.lugar(), enBodega = l ? tipoL(l) === "bodega" : true, seCorrige = /\b(digo|perdon|mejor dicho|o sea|corrijo|equivoque|no)\b/.test(t), preg = [];
     /* «…del proveedor, soy Ana» suena a «Soriana» */
     if (a.proveedor) { const p = norm(a.proveedor).replace(/ /g, ""), q = (cfg().personas || []).find(x => [x.n, ...(x.ap || [])].some(z => { const m = norm(z).replace(/ /g, ""), pre = p.slice(0, -m.length); return m.length > 2 && p.endsWith(m) && /^so/.test(pre) && pre.length <= 4 && distancia(pre, "soy", 2) <= 2; })); if (q) { a.responsable = a.responsable || q.n; delete a.proveedor; } }
@@ -139,7 +162,7 @@ export function crearAgentes({ skills, ctx, nube, H }) {
     if (a.no_aceptado) return; X.estado().transito.filter(z => !l || z.a === l).forEach(z => z.queda.forEach(q => { const x = H.producto(q.p), f = [x.n, x.f || "", ...(x.sin || []), ...(x.id === "chantilly" ? ["crema"] : x.id === "choco_negro" ? ["chocolate"] : [])].filter(Boolean); if (!noLlego(texto, f)) return; const ya = (a.items || []).find(i => { const r = formasDe(i.producto).x; return (r && r.id === q.p) || i.producto === q.p; }); if (ya) { if (!(dichos(texto, f).some(d => d.n === numero(ya.cantidad)))) ya.cantidad = 0; } else (a.items = a.items || []).push({ producto: q.p, cantidad: 0 }); a.todo_bien = false; }));
   }
   const canonico = m => { const w = singular(norm(m || "").split(" ")[0] || ""); return /^(u|un|und|unidad|unidade|suelto|pieza)$/.test(w) ? "unidad" : w; };
-  function usarEnVoz(n, a, oyo = "", hilo = "") { dichoAhora = oyo; const g = guardia(n, a, oyo, hilo), r = g || usar(n, a), v = enVoz(r); if (!r.ok && a.responsable && H.presentar) H.presentar(a); /* «soy Luis» vale aunque todavía falte un dato */ dichoAhora = ""; if (r.ok && ["registrar", "contar", "corregir", "recibir"].includes(n)) dichoHoy.push(v); return { r, v }; }
+  function usarEnVoz(n, a, oyo = "", hilo = "") { dichoAhora = oyo; const g = guardia(n, a, oyo, hilo), r = g || usar(n, a), v = enVoz(r); dichoAhora = ""; if (r.ok && ["registrar", "contar", "corregir", "recibir"].includes(n)) dichoHoy.push(v); return { r, v }; }
   /* ¿Rex dijo lo mismo que quedó guardado? Devuelve null si coincide, o { quedo } si dijo otra cantidad. */
   function comprobar(dijo) {
     const g = dichoHoy; dichoHoy = []; if (!g.length || !dijo) return null; const med = new Set(["kilo", "litro", "gramo", "mililitro", "unidad", "libra"]); Object.values(H.estado().prods).forEach(p => { (p.e || []).forEach(e => med.add(singular(norm(e[0])))); med.add(singular(norm(p.f || p.n).split(" ")[0])); });
@@ -343,7 +366,7 @@ Lee el documento y llama a la herramienta una vez por cada documento que se vea.
     const sim = []; let ver = 1; props.sort((a, b) => a.t - b.t);
     props.forEach(p => {
       ver++; const antes = sim.length, siempre = e => ["anula", "dato", "producto"].includes(e.tipo);
-      const vista = Object.assign({}, ctx, { eventos: () => ctx.eventos().concat(sim).filter(e => e.t <= p.t + 60000 || siempre(e)), guardar: evs => { evs.forEach(e => sim.push(e)); ver++; }, ahora: () => p.t, version: () => ver, persona: () => p.autor, ponerPersona: null, fuente: p.fuente, lugar: () => p.lugar || null, ponerLugar: null, alTomar: x => { p.tomado = x; }, extra: () => ({ msj: p.msj }) }); p.tomado = null;
+      const vista = Object.assign({}, ctx, { eventos: () => ctx.eventos().concat(sim).filter(e => e.t <= p.t + 60000 || siempre(e)), guardar: evs => { evs.forEach(e => sim.push(e)); ver++; }, ahora: () => p.t, version: () => ver, autor: () => p.autor, fuente: p.fuente, lugar: () => p.lugar || null, ponerLugar: null, alTomar: x => { p.tomado = x; }, extra: () => ({ msj: p.msj }) }); p.tomado = null;
       const X = crearHerramientas(vista); let r;
       const repetido = (p.msj || []).length && ctx.eventos().some(e => (e.msj || []).some(h => p.msj.includes(h)) && e.fuente === p.fuente && mismo(e, p)); if (repetido && !p.forzar) { p.estado = "repetido"; p.txt = "Este mensaje ya se registró antes."; return; }
       if (p.h === "recibir" && p.dicho) { IDX = indice(Object.values(H.estado().prods)); const la = p.args.lugar ? buscarLugar(cfg().lugares, p.args.lugar) : p.lugar || null; rechazoParcial(p.args, p.dicho, la, X); ceros(p.args, p.dicho, la, X); } /* «las tapas no vinieron» */
@@ -359,7 +382,7 @@ Lee el documento y llama a la herramienta una vez por cada documento que se vea.
   function aprobar(props) {
     const hechas = [], no = []; let ver = 1; /* cada una se guarda mirando el inventario de su momento: un «llegó todo» de ayer recibe el envío de ayer */
     props.slice().sort((a, b) => a.t - b.t).forEach(p => {
-      ver++; const real = Object.assign({}, ctx, { eventos: () => ctx.eventos().filter(e => e.t <= p.t + 60000 || ["anula", "dato", "producto"].includes(e.tipo)), ahora: () => p.t, version: () => ver + ctx.eventos().length, persona: () => p.autor, ponerPersona: null, fuente: p.fuente, lugar: () => p.lugar || null, ponerLugar: null, extra: () => Object.assign({ msj: p.msj }, p.doc ? { archivo: p.doc } : {}, p.url ? { url: p.url } : {}) }); const X = crearHerramientas(real), n0 = ctx.eventos().length;
+      ver++; const real = Object.assign({}, ctx, { eventos: () => ctx.eventos().filter(e => e.t <= p.t + 60000 || ["anula", "dato", "producto"].includes(e.tipo)), ahora: () => p.t, version: () => ver + ctx.eventos().length, autor: () => p.autor, fuente: p.fuente, lugar: () => p.lugar || null, ponerLugar: null, extra: () => Object.assign({ msj: p.msj }, p.doc ? { archivo: p.doc } : {}, p.url ? { url: p.url } : {}) }); const X = crearHerramientas(real), n0 = ctx.eventos().length;
       const r = X[p.h](Object.assign({}, p.args, { t: p.t, confirmado: true })); if (r.ok) { hechas.push(p); p.estado = "guardado"; p.txt = r.decir; p.ids = ctx.eventos().slice(n0).map(e => e.id); } else { no.push(p); p.estado = "falta"; p.pregunta = r.pregunta; }
     });
     H.limpiar(); return { hechas, no };
@@ -373,9 +396,10 @@ Lee el documento y llama a la herramienta una vez por cada documento que se vea.
     st.transito.forEach(x => { const h = (t - x.t) / 3600000; if (h > 1.5) r.push({ nivel: h > 6 ? 3 : 2, l: x.a, tipo: "camino", id: x.id, txt: `Nadie confirma ${H.habla(x.a).en}: ${H.resumenEnvio(x)}.` }); });
     st.pedidos.forEach(x => { const h = (t - x.t) / 3600000; if (h > 2) r.push({ nivel: 2, l: x.de, tipo: "pedido", id: x.id, txt: `${H.habla(x.a).art.replace(/^./, c => c.toUpperCase())} pidió ${H.resumenItems(x.queda)} hace ${h > 24 ? Math.round(h / 24) + " días" : Math.round(h) + " horas"} y no se ha despachado.` }); });
     bajos(st, cfg()).forEach(b => r.push({ nivel: b.agotado ? 2 : 1, l: b.l, tipo: "bajo", p: b.p, txt: b.agotado ? `Se acabó ${H.nombreCorto(H.producto(b.p))} ${H.habla(b.l).en}.` : `${H.producto(b.p).n} ${H.habla(b.l).en}: quedan ${H.cuanto(H.producto(b.p), b.hay)} (mínimo ${H.cuanto(H.producto(b.p), b.min)}).` }));
-    const sin = st.movs.filter(m => !m.ev.resp && !m.ev.auto && !["producto", "aviso", "decision", "pedido_fin"].includes(m.tipo) && t - m.t < 7 * 86400000); if (sin.length) r.push({ nivel: 1, tipo: "sin_responsable", txt: `${sin.length} ${sin.length === 1 ? "registro" : "registros"} de esta semana sin responsable.`, ids: sin.map(m => m.id) });
+    /* lo de hoy y ayer que quedó sin nombre se pide uno por uno; lo más viejo solo se cuenta */
+    const sin = st.movs.filter(m => !m.ev.resp && !m.ev.auto && !["producto", "pedido_fin"].includes(m.tipo) && t - m.t < 7 * 86400000), hoy = sin.filter(m => t - m.t < 36 * 3600000).slice(-6); hoy.slice().reverse().forEach(m => r.push({ nivel: 2, l: m.ev.en || m.ev.de || m.ev.a || (m.envio && m.envio.a), tipo: "sin_responsable", id: m.id, txt: `${horaDe(m.t)} ${H.describir(m, true)}: falta quién fue.` })); if (sin.length > hoy.length) r.push({ nivel: 1, tipo: "sin_nombre", txt: `${sin.length - hoy.length} ${sin.length - hoy.length === 1 ? "registro" : "registros"} de esta semana sin responsable.` });
     cfg().lugares.forEach(l => { const c = Object.values(st.conteos[l.id] || {}); if (!c.length) return; const u = Math.max(...c.map(x => x.t)), d = Math.floor((t - u) / 86400000); if (d > 7) r.push({ nivel: 1, l: l.id, tipo: "conteo", txt: `${l.n} lleva ${d} días sin conteo.` }); });
     return r.sort((a, b) => b.nivel - a.nivel);
   }
-  return { skills: SK, instruccionVoz, herramientasVoz, vocabulario, conversar, olvidar: () => { hist = []; }, usar, usarEnVoz, comprobar, guardia, leerMensajes, leerDocumento, unirFotos, mudar, ensayar, aprobar, auditoria, autor, situacion };
+  return { skills: SK, paraDecir, instruccionVoz, herramientasVoz, vocabulario, conversar, olvidar: () => { hist = []; hiloT = []; fraseHecha = null; return H.nueva(); }, usar, usarEnVoz, comprobar, guardia, leerMensajes, leerDocumento, unirFotos, mudar, ensayar, aprobar, auditoria, autor, situacion };
 }
