@@ -8,7 +8,8 @@ export async function abrir({ html, ancho = 1366, alto = 768, movil = false, gui
   const S = Object.assign({ n: 0, eventos: [], cfg: { lugares: [], personas: [{ n: "Ana", ap: "Anita", lugar: "Bodega" }, { n: "Luis", ap: "", lugar: "Producción" }, { n: "Marcela", ap: "Marce", lugar: "Local" }, { n: "Saúl", ap: "", lugar: "" }], productos: [], ajustes: {} }, pedidos: [], inventario: null, documentos: [], caido: false }, servidor), errores = [], vivo = { mensajes: [], ws: null };
   await cx.route("https://script.google.com/**", async ru => {
     if (S.caido) return ru.abort(); const q = JSON.parse(ru.request().postData()); S.pedidos.push(q); let r = { ok: true };
-    if (q.op === "hola") r = Object.assign({ ok: true, n: S.n, hoja: "HOJA", epoca: S.epoca || "1" }, S.cfg);
+    if (q.op === "hola") r = Object.assign({ ok: true, n: S.n, hoja: "HOJA", epoca: S.epoca || "1", dueno: !!S.dueno }, S.cfg);
+    else if (q.op === "conta") r = !S.dueno ? { ok: false, error: "permiso", msj: "Eso solo lo ven los dueños." } : q.sello === S.conta.sello ? { ok: true, igual: true, sello: q.sello } : S.conta;
     else if (q.op === "sembrar") { const g = (f, k) => f.map(x => Object.fromEntries(k.map((n, i) => [n, x[i]]))); S.cfg.lugares = g(q.Lugares, ["id", "n", "tipo", "de", "sin"]); S.cfg.productos = g(q.Productos, ["id", "n", "cat", "u", "e", "sin", "min", "c", "prov", "per"]).map(p => ({ ...p, act: true })); q.Ajustes.forEach(a => { S.cfg.ajustes[a[0]] = a[1]; }); }
     else if (q.op === "guardar") { r.asignados = {}; r.repetidos = []; q.eventos.forEach(e => { const y = S.eventos.find(x => x.id === e.id); if (y) { r.asignados[e.id] = y.n; r.repetidos.push(e.id); return; } const f = e.filas; delete e.filas; e.n = ++S.n; S.eventos.push(e); (S.filas = S.filas || []).push(...(f || [])); r.asignados[e.id] = e.n; }); r.n = S.n; r.nuevos = S.eventos.filter(e => e.n > q.desde && !(e.id in r.asignados)); }
     else if (q.op === "traer") r = { ok: true, n: S.n, epoca: S.epoca || "1", nuevos: S.eventos.filter(e => e.n > q.desde) };
@@ -18,6 +19,7 @@ export async function abrir({ html, ancho = 1366, alto = 768, movil = false, gui
     else if (q.op === "inventario") S.inventario = q; else if (q.op === "documento") { S.documentos.push(q); r.url = "https://drive.google.com/file/d/X/view"; }
     await ru.fulfill({ status: 200, headers: { "Access-Control-Allow-Origin": "*", "Content-Type": "application/json" }, body: JSON.stringify(r) });
   });
+  if (S.web) await cx.route("https://www.frutireex.com/**", ru => ru.fulfill({ status: 200, headers: { "Access-Control-Allow-Origin": "*", "Content-Type": /sitio\.json/.test(ru.request().url()) ? "application/json" : "text/html; charset=utf-8" }, body: /sitio\.json/.test(ru.request().url()) ? JSON.stringify(S.sitio || {}) : S.web })); else await cx.route("https://www.frutireex.com/**", ru => ru.abort());
   /* Gemini Live de mentira: el guion dice qué herramienta llamar cuando llega audio o texto */
   await cx.routeWebSocket(/generativelanguage/, ws => { vivo.ws = ws; vivo.abiertas = (vivo.abiertas || 0) + 1; let turno = 0, audio = 0; const man = o => ws.send(JSON.stringify(o)); vivo.man = man;
     ws.onMessage(async m => { const j = JSON.parse(m); if (j.setup) { vivo.setup = j.setup; setTimeout(() => man({ setupComplete: {} }), 40); return; } if (j.realtimeInput && j.realtimeInput.audio) { audio++; vivo.audio = audio; } else vivo.mensajes.push(j); if (guion.alMensaje) await guion.alMensaje(j, { man, turno, audio }); if (j.toolResponse) vivo.respuesta = j.toolResponse.functionResponses; }); });

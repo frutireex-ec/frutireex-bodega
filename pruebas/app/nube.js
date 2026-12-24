@@ -1,6 +1,7 @@
 /* Rex · conexión con la hoja de Google (Apps Script). Funciona sin internet: guarda aquí y sube cuando vuelve la señal. */
 import { base, dosMedidas, num, r3 } from "./lenguaje.js";
 import { TIPOS, minimo } from "./motor.js";
+import { cuadrar } from "./cuentas.js";
 
 export function leerEnlace(hash) {
   const m = String(hash || "").match(/c=([A-Za-z0-9_-]+)/); if (!m) return null;
@@ -34,10 +35,14 @@ export function filasHoja(ev, H) {
   if (ev.tipo === "preparacion") return its.map(i => fila(i, { mov, a: n(ev.en) })).concat((ev.usa || []).map(i => fila(i, { mov: "Usado para preparar", de: n(ev.en) })));
   if (ev.tipo === "conteo") return its.map(i => fila(i, { mov: ev.clase === "sobrante" ? "Sobrante" : mov, a: n(ev.en) }));
   if (ev.tipo === "pedido") return its.map(i => fila(i, { mov, de: n(ev.de), a: n(ev.a) }));
+  /* el dinero va a sus propias pestañas, con las columnas del Control Financiero */
+  if (ev.tipo === "gasto") return [[Date.parse(ev.f + "T17:00:00Z"), ev.cat, ev.prov || "", ev.det, ev.cant == null ? 1 : ev.cant, ev.um || "", ev.cant > 0 ? Math.round(ev.total / ev.cant * 100) / 100 : ev.total, "", ev.total, ev.pago === "PENDIENTE" ? "PENDIENTE" : "PAGADO", ev.pago === "PENDIENTE" ? "" : ev.pago, ev.obs || "", n(ev.en), ev.resp || "", F, "", ev.id, ""]];
+  if (ev.tipo === "cierre") { const c = cuadrar(ev); return [[Date.parse(ev.f + "T17:00:00Z"), n(ev.en), ev.venta, ev.fondo, ev.gastos, ev.contado, ev.transf, c.ventasEf, c.cobrado, c.dif, c.estado, ev.retiro, ev.queda, ev.obs || "", ev.resp || "", "", ev.id, ""]]; }
   if (ev.tipo === "aviso") return [fila(null, { mov, a: (ev.para || []).map(n).join(", ") || "Todos" })];
   if (ev.tipo === "decision") return [fila(null, { mov: "Diferencia: " + ({ vuelve: "vuelve", llego: "sí llegó", perdido: "se perdió" }[ev.como] || ev.como) })];
   return [];
 }
+export const hojaDe = ev => ({ gasto: "Gastos", cierre: "Cierres" })[ev.tipo];
 /* La pestaña «Inventario»: un renglón por producto, las dos medidas en cada lugar */
 export function tablaInventario(H, cfg, cats) {
   const st = H.estado(), L = cfg.lugares, cab = ["Producto", "Categoría", ...L.map(l => l.n), "En camino", "Total", "Unidad", "Bajo el mínimo", "Actualizado"], filas = [];

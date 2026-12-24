@@ -52,7 +52,10 @@ export function crearAgentes({ skills, ctx, nube, H }) {
       "Lugares: " + lugaresTxt() + ".", personasTxt() ? "Equipo: " + personasTxt() + ". Puede haber gente nueva." : "", situacion(l),
       "\nPRODUCTOS (nombre, otros nombres, cuánto trae cada empaque)\n" + productosTxt(true)].filter(Boolean).join("\n");
   }
-  const herramientasVoz = () => declaraciones(cfg(), SK.voz.herramientas);
+  /* En el equipo de los dueños, la voz también puede preguntarle a la Oficina */
+  const oficina = () => ctx.oficina ? ctx.oficina() : null, misHerramientas = () => oficina() ? SK.voz.herramientas.concat("oficina") : SK.voz.herramientas;
+  const herramientasVoz = () => declaraciones(cfg(), misHerramientas());
+  async function aOficina(a) { const q = await oficina().preguntar(a.pregunta, { voz: true }); if (!q) return { ok: false, pregunta: "¿Qué quieres saber?" }; return { ok: !q.mal, decir: q.mal ? "" : q.r, error: q.mal ? q.r : undefined, datos: q.tabla ? [q.tabla.cab.join(" | ")].concat(q.tabla.filas.slice(0, 12).map(f => f.join(" | "))) : undefined }; }
   /* Palabras para el transcriptor: productos, empaques, lugares y nombres */
   function vocabulario() {
     const v = new Set(["Rex", "Oye Rex", "Fruti Reex"]); Object.values(H.estado().prods).forEach(p => { v.add(p.n); (p.sin || []).slice(0, 6).forEach(x => v.add(x)); (p.e || []).forEach(e => v.add(e[0])); });
@@ -68,7 +71,7 @@ export function crearAgentes({ skills, ctx, nube, H }) {
     for (let v = 0; v < 5; v++) {
       const r = await nube.pedir("ia", { sistema: instruccionVoz(), contents: hist, herramientas: herramientasVoz(), temp: 0.2, max: 2048 }); if (!r.ok) { hist.pop(); throw new Error(r.msj || "Sin respuesta"); }
       hist.push({ role: "model", parts: r.partes }); const fs = r.partes.filter(p => p.functionCall); if (!fs.length) { sigue(); const u = pasos.length && pasos[pasos.length - 1].r, falta = u && u.pregunta && !/\?/.test(r.texto || "") ? " " + u.pregunta : ""; return { texto: (r.texto || "") + falta, pasos }; }
-      const res = fs.map(p => { const f = p.functionCall; dichoAhora = texto; const o = guardia(f.name, f.args || {}, texto, hiloT.join(" . ")) || usar(f.name, f.args || {}); dichoAhora = ""; if (o.ok && CAMBIA.has(f.name)) cerro = true; pasos.push({ n: f.name, a: f.args, r: o }); return { functionResponse: { name: f.name, id: f.id, response: paraDecir(o) } }; }); hist.push({ role: "user", parts: res });
+      const res = []; for (const p of fs) { const f = p.functionCall; if (f.name === "oficina" && oficina()) { const o = await aOficina(f.args || {}); pasos.push({ n: f.name, a: f.args, r: o }); res.push({ functionResponse: { name: f.name, id: f.id, response: paraDecir(o) } }); continue; } dichoAhora = texto; const o = guardia(f.name, f.args || {}, texto, hiloT.join(" . ")) || usar(f.name, f.args || {}); dichoAhora = ""; if (o.ok && CAMBIA.has(f.name)) cerro = true; pasos.push({ n: f.name, a: f.args, r: o }); res.push({ functionResponse: { name: f.name, id: f.id, response: paraDecir(o) } }); } hist.push({ role: "user", parts: res });
       if (fs.some(p => p.functionCall.name === "terminar")) { sigue(); return { texto: "", pasos }; }
     }
     sigue();
@@ -86,8 +89,8 @@ export function crearAgentes({ skills, ctx, nube, H }) {
   const AFIRMA = /\b(si+|claro|dale|correcto|exacto|eso|asi|confirm[a-z]*|hazlo|igual|ok|okey|okay|ya|listo|aja|bueno|anota[a-z]*|registra[a-z]*|de una|esta bien|obvio|simon|cierto|perfecto|por favor)\b/;
   /* ── El nombre ── Cada registro tiene su responsable y puede ser otro cada vez. El agente recuerda toda la conversación y podría repetir el de antes:
      por eso el nombre solo vale si se dijo en ESTE pedido. Si no se dijo, se borra y Rex lo pregunta. */
-  const CAMBIA = new Set(["registrar", "recibir", "despachar", "resolver", "contar", "corregir", "avisar", "responsable"]);
-  const PRESENTA = /\b(soy|habla|me llamo|mi nombre es|a nombre de|responsables?|encargad[oa]s?|a cargo|llev[oa]|llevan|llevaron|lo manda|la manda|va con|van con|manda con|mand[oe] con|con (el|la|don|dona) [a-z]{3,}|fue (el |la |don |dona )?[a-z]{4,}|(lo|la|los|las) (hizo|hace|recibio|conto|preparo|trajo|saco|mando)|sor[a-z]{3,})\b/;
+  const CAMBIA = new Set(["registrar", "recibir", "despachar", "resolver", "contar", "corregir", "avisar", "responsable", "gasto", "cierre_caja"]);
+  const PRESENTA = /\b(soy|habla|me llamo|mi nombre es|a nombre de|responsables?|encargad[oa]s?|a cargo|llev[oa]|llevan|llevaron|lo manda|la manda|va con|van con|manda con|mand[oe] con|con (el|la|don|dona) (?!caja|tarjeta|efectivo|plata|dinero|cuenta|transferencia|banco|moto|camioneta|carro|taxi|crema|leche|fruta|fresa|frutilla)[a-z]{3,}|fue (el |la |don |dona )?[a-z]{4,}|(lo|la|los|las) (hizo|hace|recibio|conto|preparo|trajo|saco|mando)|sor[a-z]{3,})\b/;
   const formas = n => { const p = (cfg().personas || []).find(x => x.n === n); return [n, ...((p && p.ap) || [])].map(x => norm(x).split(" ")[0]).filter(x => x.length > 1); };
   const suena = (w, f) => w === f || (f.length > 3 && Math.abs(w.length - f.length) <= 2 && distancia(w, f, f.length > 4 ? 2 : 1) <= (f.length > 4 ? 2 : 1));
   const loDijo = (n, t) => { const w = norm(t).split(" "); return formas(n).some(f => w.some(x => suena(x, f))); };
@@ -162,10 +165,10 @@ export function crearAgentes({ skills, ctx, nube, H }) {
     if (a.no_aceptado) return; X.estado().transito.filter(z => !l || z.a === l).forEach(z => z.queda.forEach(q => { const x = H.producto(q.p), f = [x.n, x.f || "", ...(x.sin || []), ...(x.id === "chantilly" ? ["crema"] : x.id === "choco_negro" ? ["chocolate"] : [])].filter(Boolean); if (!noLlego(texto, f)) return; const ya = (a.items || []).find(i => { const r = formasDe(i.producto).x; return (r && r.id === q.p) || i.producto === q.p; }); if (ya) { if (!(dichos(texto, f).some(d => d.n === numero(ya.cantidad)))) ya.cantidad = 0; } else (a.items = a.items || []).push({ producto: q.p, cantidad: 0 }); a.todo_bien = false; }));
   }
   const canonico = m => { const w = singular(norm(m || "").split(" ")[0] || ""); return /^(u|un|und|unidad|unidade|suelto|pieza)$/.test(w) ? "unidad" : w; };
-  function usarEnVoz(n, a, oyo = "", hilo = "") { dichoAhora = oyo; const g = guardia(n, a, oyo, hilo), r = g || usar(n, a), v = enVoz(r); dichoAhora = ""; if (r.ok && ["registrar", "contar", "corregir", "recibir"].includes(n)) dichoHoy.push(v); return { r, v }; }
+  function usarEnVoz(n, a, oyo = "", hilo = "") { if (n === "oficina" && oficina()) return aOficina(a).then(r => ({ r, v: enVoz(r) })); dichoAhora = oyo; const g = guardia(n, a, oyo, hilo), r = g || usar(n, a), v = enVoz(r); dichoAhora = ""; if (r.ok && ["registrar", "contar", "corregir", "recibir", "gasto", "cierre_caja"].includes(n)) dichoHoy.push(v); return { r, v }; }
   /* ¿Rex dijo lo mismo que quedó guardado? Devuelve null si coincide, o { quedo } si dijo otra cantidad. */
   function comprobar(dijo) {
-    const g = dichoHoy; dichoHoy = []; if (!g.length || !dijo) return null; const med = new Set(["kilo", "litro", "gramo", "mililitro", "unidad", "libra"]); Object.values(H.estado().prods).forEach(p => { (p.e || []).forEach(e => med.add(singular(norm(e[0])))); med.add(singular(norm(p.f || p.n).split(" ")[0])); });
+    const g = dichoHoy; dichoHoy = []; if (!g.length || !dijo) return null; const med = new Set(["kilo", "litro", "gramo", "mililitro", "unidad", "libra", singular("dolares")]); Object.values(H.estado().prods).forEach(p => { (p.e || []).forEach(e => med.add(singular(norm(e[0])))); med.add(singular(norm(p.f || p.n).split(" ")[0])); });
     const vale = new Set(g.flatMap(v => cantidadesDichas([v.decir, v.quedan, v.alerta, v.diferencias, v.pregunta].filter(Boolean).join(" . "), med)).map(x => x[0])), otras = cantidadesDichas(dijo, med).filter(x => !vale.has(x[0])); return otras.length ? { quedo: g.map(v => v.decir).join(" "), otras } : null;
   }
 
