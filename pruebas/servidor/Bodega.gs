@@ -475,8 +475,27 @@ function bodegaPreparar() {
   if (!p.getProperty(BOD.N)) p.setProperty(BOD.N, String(Math.max(0, ss.getSheetByName('Eventos').getLastRow() - 1)));
   var s1 = ss.getSheetByName('Hoja 1') || ss.getSheetByName('Sheet1');
   if (s1) { s1.setName('Léeme'); }
-  bodegaLeeme_(ss);
+  bodegaLeeme_(ss); bodegaCompletarAjustes();
   Logger.log('Hoja lista: ' + ss.getUrl());
+}
+
+/* Agrega en «Ajustes» los que falten, sin tocar los que ya están */
+function bodegaCompletarAjustes() {
+  var h = bodHoja_('Ajustes'), u = h.getLastRow(); if (u < 2) return; /* recién creada: la página pone los primeros */
+  var ya = h.getRange(2, 1, u - 1, 1).getValues().map(function (f) { return String(f[0]); }), faltan = [
+    ['modelo_orquestador', 'gratis', 'Con qué piensa el orquestador de la Oficina: gratis (Gemini), haiku, sonnet u opus (Claude, se paga).'],
+    ['modelo_bodega', 'gratis', 'Con qué piensa el agente de bodega de la Oficina.'],
+    ['modelo_contabilidad', 'gratis', 'Con qué piensa el agente de contabilidad.'],
+    ['modelo_pagina', 'gratis', 'Con qué piensa el agente de la página web.'],
+    ['tope_claude_mes', '5', 'Dólares al mes que se pueden gastar en Claude. Al llegar al tope, los agentes siguen con Gemini.']
+  ].filter(function (f) { return ya.indexOf(f[0]) < 0; });
+  if (faltan.length) h.getRange(u + 1, 1, faltan.length, 3).setNumberFormat('@').setValues(faltan);
+  CacheService.getScriptCache().remove('bod_config'); Logger.log('Ajustes agregados: ' + faltan.length);
+}
+/* ¿Se lee bien el Control Financiero? Muestra cuántas filas encontró y hasta qué día llegan, nunca las cifras. */
+function bodegaProbarContabilidad() {
+  var t = Date.now(), r = bodConta_({}), ult = function (v, i) { return v.length ? v[v.length - 1][i] : ''; };
+  Logger.log(JSON.stringify({ ventas: r.ventas.length, ventasHasta: ult(r.ventas, 0), gastos: r.gastos.length, gastosHasta: ult(r.gastos, 1), cierres: r.cierres.length, cierresHasta: ult(r.cierres, 0), catalogo: r.catalogo.length, categorias: r.categorias.length, saldos: r.saldos.length, desde: r.saldosDesde, sinInicio: r.sinInicio, kb: Math.round(JSON.stringify(r).length / 1024), ms: Date.now() - t }));
 }
 
 /* Empezar de cero: borra todos los registros (Movimientos, Inventario, Gastos, Cierres, Documentos y Eventos). Lugares, Personas, Productos y Ajustes se quedan.
