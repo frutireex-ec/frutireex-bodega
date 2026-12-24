@@ -1,7 +1,7 @@
 /* Rex · conexión con la hoja de Google (Apps Script). Funciona sin internet: guarda aquí y sube cuando vuelve la señal. */
 import { base, dosMedidas, num, r3 } from "./lenguaje.js";
 import { TIPOS, minimo } from "./motor.js";
-import { cuadrar } from "./cuentas.js";
+import { cuadrar, medioTxt } from "./cuentas.js";
 
 export function leerEnlace(hash) {
   const m = String(hash || "").match(/c=([A-Za-z0-9_-]+)/); if (!m) return null;
@@ -26,7 +26,7 @@ const FUENTE = { voz: "Voz (Rex)", whatsapp: "WhatsApp", foto: "Foto", pdf: "PDF
 /* Renglones para la pestaña «Movimientos», en el orden de sus columnas */
 export function filasHoja(ev, H) {
   const P = H.producto, n = id => (H.lugar(id) || {}).n || "", F = FUENTE[ev.fuente] || ev.fuente || "", t = ev.t;
-  const fila = (it, o) => { const p = it && P(it.p); return [t, t, o.mov, p ? p.n : "", it && it.n != null ? it.n : it ? it.q : "", it ? (it.e === "unidad" ? "unidad" : it.e || p.u) : "", it ? it.q : "", p ? (p.u === "u" ? "unidad" : p.u) : "", o.de || "", o.a || "", ev.resp || "", [ev.obs, it && it.nota].filter(Boolean).join(" · "), F, it && it.costo ? it.costo : "", ev.prov ? ev.prov + (ev.doc ? " · fact. " + ev.doc : "") : "", "", ev.id, ""]; };
+  const fila = (it, o) => { const p = it && P(it.p); return [t, t, o.mov, p ? p.n : "", it && it.n != null ? it.n : it ? it.q : "", it ? (it.e === "unidad" ? "unidad" : it.e || p.u) : "", it ? it.q : "", p ? (p.u === "u" ? "unidad" : p.u) : "", o.de || "", o.a || "", ev.resp || "", [ev.obs, it && it.nota, ev.tipo === "entrada" && ev.pago ? (ev.pago === "PENDIENTE" ? "Queda por pagar" : "Se pagó " + medioTxt(ev.pago)) : ""].filter(Boolean).join(" · "), F, it && it.costo ? it.costo : "", ev.prov ? ev.prov + (ev.doc ? " · fact. " + ev.doc : "") : "", "", ev.id, ""]; };
   const mov = TIPOS[ev.tipo] || ev.tipo, its = ev.items || [];
   if (ev.tipo === "entrada") return its.map(i => fila(i, { mov, de: "Proveedor", a: n(ev.a) }));
   if (ev.tipo === "envio") return its.map(i => fila(i, { mov, de: n(ev.de), a: n(ev.a) }));

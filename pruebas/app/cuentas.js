@@ -2,7 +2,7 @@
    Junta el Control Financiero (la hoja de los dueños, que aquí solo se lee) con los gastos, las compras y los cierres que se registran en Rex.
    Igual que en el inventario, la IA solo entiende la pregunta: sumar, restar y comparar se hace aquí, con código. */
 import { norm, num, dinero, lista, CAP, r3, indice, buscarProducto, medir, numero, singular, plural, distancia, enTitulo, tokens } from "./lenguaje.js";
-import { vivos, diaDe } from "./motor.js";
+import { vivos, diaDe, completados } from "./motor.js";
 
 const DIA = 86400000;
 export const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"], DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
@@ -24,13 +24,30 @@ export function rangoTxt(d, h, hoy) {
   if (d.slice(5) === "01-01" && h.slice(5) === "12-31" && d.slice(0, 4) === h.slice(0, 4)) return "en " + d.slice(0, 4);
   return d.slice(0, 7) === h.slice(0, 7) ? `del ${+d.slice(8)} al ${corta(h, hoy)}` : `del ${corta(d, hoy)} al ${corta(h, hoy)}`;
 }
+/* La IA a veces pasa la fecha en inglés aunque le hablen en español: «yesterday» es «ayer» */
+const EN = [["day before yesterday", "anteayer"], ["yesterday", "ayer"], ["(?:today|tonight)", "hoy"], ["(?:last|previous) week", "semana pasada"], ["this week", "esta semana"], ["(?:last|previous) month", "mes pasado"], ["this month", "este mes"], ["this year", "este ano"], ["(?:last |this )?weekend", "fin de semana"], ["monday", "lunes"], ["tuesday", "martes"], ["wednesday", "miercoles"], ["thursday", "jueves"], ["friday", "viernes"], ["saturday", "sabado"], ["sunday", "domingo"], ["(\\d+|two|three) days ago", "hace $1 dias"]].map(([a, b]) => [new RegExp("\\b" + a + "\\b", "g"), b]);
+export const enEspanol = t => /[a-z]{4}/.test(t) ? EN.reduce((s, [a, b]) => s.replace(a, b), t).replace(/hace two dias/, "hace 2 dias").replace(/hace three dias/, "hace 3 dias") : t;
+const DSEM = "domingo|lunes|martes|miercoles|jueves|viernes|sabado", MESRE = "enero|febrero|marzo|abril|mayo|junio|julio|agosto|sep?tiembre|octubre|noviembre|diciembre", mesN = x => MESES.findIndex(m => m === x.replace("setiembre", "septiembre"));
+/* El último día 20, el último lunes: siempre hacia atrás (nadie registra lo que todavía no pasa) */
+const diaMes = (n, k, y, hoy) => { const a = y ? +y : k > +hoy.slice(5, 7) - 1 ? +hoy.slice(0, 4) - 1 : +hoy.slice(0, 4), f = `${a}-${String(k + 1).padStart(2, "0")}-${String(n).padStart(2, "0")}`; return n >= 1 && esFecha(f) && deT(aT(f)) === f ? f : null; };
+const ultimoDia = (n, hoy) => { for (let i = 0; i < 62; i++) { const f = masDias(hoy, -i); if (+f.slice(8) === n) return f; } return null; }, ultimaSem = (d, desde) => masDias(desde, -((diaSem(desde) - d + 7) % 7));
 /* «ayer», «la semana pasada», «noviembre», «los últimos 15 días» o fechas exactas → { d, h }. lim = { d, h }: lo primero y lo último que hay cargado */
 export function periodo(a, hoy, lim = {}) {
+  let m;
   const d0 = String(a.desde || "").trim(), h0 = String(a.hasta || "").trim(), ok = (d, h) => d <= h ? { d, h } : { d: h, h: d };
   if (esFecha(d0) || esFecha(h0)) return ok(esFecha(d0) ? d0 : lim.d || h0, esFecha(h0) ? h0 : hoy);
   if (/^\d{4}-\d{2}$/.test(d0)) return ok(d0 + "-01", finDeMes((/^\d{4}-\d{2}$/.test(h0) ? h0 : d0) + "-01"));
-  const t = norm(a.periodo || d0 || ""), lunes = f => masDias(f, -((diaSem(f) + 6) % 7)); let m;
-  if (!t) return null; if (/^(hoy|dia)$|de hoy|el dia$/.test(t)) return { d: hoy, h: hoy }; if (/anteayer|antes de ayer/.test(t)) return { d: masDias(hoy, -2), h: masDias(hoy, -2) }; if (/\bayer\b/.test(t)) return { d: masDias(hoy, -1), h: masDias(hoy, -1) };
+  if ((m = (d0 || String(a.periodo || "").trim()).match(/^(\d{1,2})[\/.-](\d{1,2})(?:[\/.-](\d{2}|\d{4}))?$/))) { const f = diaMes(+m[1], +m[2] - 1, m[3] && (m[3].length === 2 ? "20" + m[3] : m[3]), hoy); if (f) return { d: f, h: f }; }
+  const t = enEspanol(norm(a.periodo || d0 || "")), lunes = f => masDias(f, -((diaSem(f) + 6) % 7));
+  if (/^desde (el |la )?/.test(t) && !/\b(hasta|al)\b/.test(t)) { const r = periodo({ periodo: t.replace(/^desde (el |la )?/, "") }, hoy, lim); return r && { d: r.d, h: hoy < r.d ? r.h : hoy }; }
+  if (!t) return null; if (/^(hoy|dia)$|de hoy|el dia$/.test(t)) return { d: hoy, h: hoy }; if (/anteayer|antier|antes de ayer/.test(t)) return { d: masDias(hoy, -2), h: masDias(hoy, -2) }; if (/\bayer\b/.test(t)) return { d: masDias(hoy, -1), h: masDias(hoy, -1) };
+  if ((m = t.match(/\bhace (\d+|una?|dos|tres|cuatro|cinco|seis|siete|ocho|diez|quince) (dia|semana)s?\b/))) { const f = masDias(hoy, -(numero(m[1]) || 1) * (m[2] === "semana" ? 7 : 1)); return { d: f, h: f }; }
+  /* «del 14 al 20 de diciembre», «el 20 de diciembre», «el 20», «el lunes», «el sábado y el domingo», «el lunes de la semana pasada» */
+  if ((m = t.match(new RegExp(`\\b(\\d{1,2})(?: de (${MESRE}))? (?:al?|hasta el) (\\d{1,2}) de (${MESRE})(?: del? (20\\d\\d))?`)))) { const h = diaMes(+m[3], mesN(m[4]), m[5], hoy), d = h && diaMes(+m[1], mesN(m[2] || m[4]), h.slice(0, 4), hoy); if (d && h) return ok(d, h); }
+  if ((m = t.match(new RegExp(`\\b(\\d{1,2}|primero) de (${MESRE})(?: del? (20\\d\\d))?`)))) { const f = diaMes(m[1] === "primero" ? 1 : +m[1], mesN(m[2]), m[3], hoy); if (f) return { d: f, h: f }; }
+  if ((m = t.match(/^(?:del? |el |dia |desde el )*(\d{1,2}) al (\d{1,2})$/))) { const h = ultimoDia(+m[2], hoy), d = h && ultimoDia(+m[1], h); if (d) return { d, h }; }
+  if ((m = t.match(/^(?:el |dia |del )*(\d{1,2})$/)) && +m[1] >= 1 && +m[1] <= 31) { const f = ultimoDia(+m[1], hoy); if (f) return { d: f, h: f }; }
+  const ds = t.match(new RegExp(`\\b(?:${DSEM})\\b`, "g")); if (ds) { const N = x => DSEM.split("|").indexOf(x), tope = /semana (pasada|anterior)|pasada semana/.test(t) ? masDias(lunes(hoy), -1) : masDias(hoy, -1), h = ultimaSem(N(ds[ds.length - 1]), tope); return { d: ds.length > 1 ? ultimaSem(N(ds[0]), h) : h, h }; }
   if (/ultimo dia|lo ultimo|ultima fecha/.test(t) && lim.h) return { d: lim.h, h: lim.h };
   if ((m = t.match(/(?:ultim[oa]s? )?(\d+|un|una|dos|tres|cuatro|cinco|seis|siete|quince|treinta) (dia|semana|mes)/))) { const n = numero(m[1]) || 1; return m[2] === "mes" ? { d: masDias(deT(Date.UTC(+hoy.slice(0, 4), +hoy.slice(5, 7) - 1 - n, +hoy.slice(8), 12)), 1), h: hoy } : { d: masDias(hoy, 1 - n * (m[2] === "semana" ? 7 : 1)), h: hoy }; }
   if (/ultimo mes/.test(t)) return { d: masDias(hoy, -29), h: hoy }; if (/ultima semana/.test(t)) return { d: masDias(hoy, -6), h: hoy };
@@ -74,17 +91,16 @@ export function crearCuentas({ ctx, H }) {
   /* Todo junto y ordenado. Se rehace solo si llegó algo nuevo. */
   function base() {
     const evs = ctx.eventos(), k = evs.length + "|" + (ctx.version ? ctx.version() : 0) + "|" + C.sello(); if (memo && memo.k === k) return memo;
-    const prods = H.estado().prods, idx = indice(Object.values(prods)), vivo = vivos(evs), D = crudo || { ventas: [], gastos: [], cierres: [], catalogo: [], categorias: [], saldos: [] }, b = { k, idx }, datos = new Map(); if (memo && memo.nP !== idx.length) memoP.clear(); b.nP = idx.length;
-    evs.filter(e => e.tipo === "dato" && e.ref && vivo(e.id)).sort((x, y) => x.t - y.t).forEach(e => { if (e.resp) datos.set(e.ref, e.resp); });
+    const prods = H.estado().prods, idx = indice(Object.values(prods)), vivo = vivos(evs), D = crudo || { ventas: [], gastos: [], cierres: [], catalogo: [], categorias: [], saldos: [] }, b = { k, idx }, datos = completados(evs, vivo); if (memo && memo.nP !== idx.length) memoP.clear(); b.nP = idx.length;
     b.cat = new Map(D.catalogo.map(x => [x[0], { cod: x[0], n: x[1], cat: x[2], linea: x[3], vaso: x[4], precio: x[5] }]));
     b.ventas = D.ventas.map(v => { const c = b.cat.get(v[1]) || {}; return { f: v[0], cod: v[1], total: v[2], cant: v[3], n: c.n || v[4] || v[1], linea: c.linea || "", vasos: c.vaso ? v[3] : 0 }; });
     const cant = (id, n, um) => { if (!id || n == null || !prods[id]) return null; const m = medir(prods[id], n, norm(um || "") === "unidad" && prods[id].u !== "u" ? "" : um || ""); return m && m.q > 0 ? m.q : null; };
     b.gastos = D.gastos.map(g => { const c = g[2], id = SE_GUARDA.has(c) ? deQue(idx, g[4]) : null, entre = String(g[4]).match(/\((\d+)\s+([a-záéíóú]+)\)/i); return { id: "h" + g[0], de: "hoja", f: g[1], cat: c, prov: g[3], det: g[4], cant: g[5], um: g[6], vu: g[7], iva: g[8], total: g[9], est: g[10], fp: g[11], pago: g[12], obs: g[13], grupo: g[14] || GRUPO(c), p: id, q: id ? cant(id, g[5], g[6]) || (entre && g[5] === 1 ? cant(id, +entre[1], entre[2]) : null) : null }; });
     b.compras = []; b.cierres = D.cierres.map(c => ({ de: "hoja", f: c[0], venta: c[1], fondo: c[2], gastos: c[3], contado: c[4], transf: c[5], dif: c[6], estado: c[7], retiro: c[8], queda: c[9], obs: c[10], l: "" }));
     evs.forEach(e => {
-      if (!vivo(e.id)) return; const resp = datos.get(e.id) || e.resp || "";
+      if (!vivo(e.id)) return; const dt = datos.get(e.id) || {}, resp = dt.resp || e.resp || "";
       if (e.tipo === "gasto") b.gastos.push({ id: e.id, de: "rex", f: e.f || diaDe(e.t), t: e.t, cat: e.cat, prov: e.prov || "", det: e.det, cant: e.cant == null ? null : e.cant, um: e.um || "", total: e.total, est: e.pago === "PENDIENTE" ? "PENDIENTE" : "PAGADO", pago: e.pago === "PENDIENTE" ? "" : e.pago, obs: e.obs || "", grupo: GRUPO(e.cat), p: e.p || null, q: e.q || null, resp, compra: e.compra || "", l: e.en || "" });
-      else if (e.tipo === "entrada") { const s = (e.items || []).reduce((x, i) => x + (i.costo || 0), 0), total = e.total > 0 ? e.total : s > 0 && (e.items || []).every(i => i.costo > 0) ? r2(s) : null; b.compras.push({ id: e.id, t: e.t, f: diaDe(e.t), prov: e.prov || "", a: e.a, items: e.items || [], total, resp }); }
+      else if (e.tipo === "entrada") { const s = (e.items || []).reduce((x, i) => x + (i.costo || 0), 0), total = e.total > 0 ? e.total : s > 0 && (e.items || []).every(i => i.costo > 0) ? r2(s) : null; b.compras.push({ id: e.id, t: e.t, f: diaDe(e.t), prov: e.prov || "", a: e.a, items: e.items || [], total, resp, pago: dt.pago || e.pago || "" }); }
       else if (e.tipo === "cierre") b.cierres.push({ id: e.id, de: "rex", t: e.t, f: e.f || diaDe(e.t), venta: e.venta, fondo: e.fondo, gastos: e.gastos, contado: e.contado, transf: e.transf, dif: cuadrar(e).dif, estado: cuadrar(e).estado, retiro: e.retiro, queda: e.queda, obs: e.obs || "", l: e.en || "", resp });
     });
     b.cierres.sort((x, y) => x.f < y.f ? -1 : x.f > y.f ? 1 : 0); b.gastos.sort((x, y) => x.f < y.f ? -1 : x.f > y.f ? 1 : 0);
@@ -136,7 +152,7 @@ export function crearCuentas({ ctx, H }) {
   /* ───────────── Gastos ───────────── */
   const deRexTxt = v => { const x = v.filter(g => g.de !== "hoja"), s = r2(x.reduce((z, g) => z + g.total, 0)); return x.length ? ` Incluye ${plata(s)} anotados en Rex que todavía no están en el Control Financiero.` : ""; };
   /* Todos los gastos: los de la hoja, los anotados en Rex y las compras de la bodega que nadie ha pasado a contabilidad */
-  function todos() { const b = base(); if (b.todos) return b.todos; const E = C.emparejar(); b.todos = b.gastos.concat(E.sinGasto.filter(c => c.total > 0).map(c => ({ id: c.id, de: "bodega", f: c.f, t: c.t, cat: catDe(c), prov: c.prov, det: H.resumenItems(c.items), cant: null, um: "", total: c.total, est: "", pago: "", obs: "", grupo: GRUPO(catDe(c)), p: c.items.length === 1 ? c.items[0].p : null, ps: c.items.map(i => i.p), q: c.items.length === 1 ? c.items[0].q : null, resp: c.resp }))).sort((x, y) => x.f < y.f ? -1 : x.f > y.f ? 1 : 0); return b.todos; }
+  function todos() { const b = base(); if (b.todos) return b.todos; const E = C.emparejar(); b.todos = b.gastos.concat(E.sinGasto.filter(c => c.total > 0).map(c => ({ id: c.id, de: "bodega", f: c.f, t: c.t, cat: catDe(c), prov: c.prov, det: H.resumenItems(c.items), cant: null, um: "", total: c.total, est: c.pago === "PENDIENTE" ? "PENDIENTE" : c.pago ? "PAGADO" : "", pago: c.pago === "PENDIENTE" ? "" : c.pago, obs: "", grupo: GRUPO(catDe(c)), p: c.items.length === 1 ? c.items[0].p : null, ps: c.items.map(i => i.p), q: c.items.length === 1 ? c.items[0].q : null, resp: c.resp }))).sort((x, y) => x.f < y.f ? -1 : x.f > y.f ? 1 : 0); return b.todos; }
   const catDe = c => { const P = c.items.map(i => H.producto(i.p)).filter(Boolean); return P.length ? DE_CAT[P[0].cat] || "INSUMOS" : "INSUMOS"; }; C.catDe = catDe;
   C.gastos = a => {
     const b = base(), p = per(a, b.limG), hoy = hoyF(), R = rangoTxt(p.d, p.h, hoy); let v = todos().filter(g => g.f >= p.d && g.f <= p.h), que = "";
@@ -212,7 +228,7 @@ export function crearCuentas({ ctx, H }) {
     if (E.sinGasto.length) t.push(`${E.sinGasto.length === 1 ? "Entró y falta su gasto en contabilidad" : "Entraron y falta su gasto en contabilidad"}: ${lista(E.sinGasto.slice(-4).reverse().map(c => `${H.resumenItems(c.items)}${c.total ? ` por ${plata(c.total)}` : ""}`))}.`); return { ok: true, decir: t.join(" ") };
   };
   C.compras = a => { const b = base(), lim = { d: b.compras.length ? b.compras[0].f : undefined, h: b.compras.length ? b.compras[b.compras.length - 1].f : undefined }, p = per(a, lim), hoy = hoyF(), R = rangoTxt(p.d, p.h, hoy); let v = b.compras.filter(c => c.f >= p.d && c.f <= p.h); if (a.producto) { const id = deQue(b.idx, a.producto); v = v.filter(c => c.items.some(i => i.p === id)); } if (a.proveedor) v = v.filter(c => norm(c.prov).includes(norm(a.proveedor)));
-    if (!v.length) return { ok: true, vacio: true, decir: `No hay entradas de proveedores registradas ${R}${a.producto ? " de " + a.producto : ""}.` }; const s = r2(v.reduce((x, c) => x + (c.total || 0), 0)), sinP = v.filter(c => !c.total).length; return { ok: true, valor: s, decir: `${CAP(R)} entraron ${v.length} ${v.length === 1 ? "compra" : "compras"}${s ? ` por ${plata(s)}` : ""}.${sinP ? ` ${sinP === 1 ? "Una no tiene" : sinP + " no tienen"} precio.` : ""}`, tabla: { cab: ["Fecha", "Qué entró", "Proveedor", "Total"], filas: v.slice().reverse().slice(0, 40).map(c => [corta(c.f, hoy), H.resumenItems(c.items), c.prov, c.total ? dinero(c.total) : "sin precio"]) } }; };
+    if (!v.length) return { ok: true, vacio: true, decir: `No hay entradas de proveedores registradas ${R}${a.producto ? " de " + a.producto : ""}.` }; const s = r2(v.reduce((x, c) => x + (c.total || 0), 0)), sinP = v.filter(c => !c.total).length; return { ok: true, valor: s, decir: `${CAP(R)} ${v.length === 1 ? "entró 1 compra" : `entraron ${v.length} compras`}${s ? ` por ${plata(s)}` : ""}.${sinP ? ` ${sinP === 1 ? "Una no tiene" : sinP + " no tienen"} precio.` : ""}`, tabla: { cab: ["Fecha", "Qué entró", "Proveedor", "Total"], filas: v.slice().reverse().slice(0, 40).map(c => [corta(c.f, hoy), H.resumenItems(c.items), c.prov, c.total ? dinero(c.total) : "sin precio"]) } }; };
   /* Cuánto vale lo que hay: la existencia por el último costo conocido */
   C.valor = a => {
     const st = H.estado(), L = ctx.cfg.lugares.filter(l => !a.lugar || l.id === a.lugar), sinC = new Set(), filas = L.map(l => { let s = 0, n = 0; Object.keys(st.stock[l.id]).forEach(p => { const q = st.stock[l.id][p], c = costo(p, st); if (!(q > 0.0005)) return; n++; if (c > 0) s += q * c; else sinC.add(p); }); return { l, s: r2(s), n }; }), T = r2(filas.reduce((s, x) => s + x.s, 0));

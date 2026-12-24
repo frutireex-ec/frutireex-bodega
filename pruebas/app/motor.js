@@ -24,6 +24,11 @@ export function vivos(evs) {
   return vivo;
 }
 
+/* Lo que se agregó después a un registro: { id → { resp, obs, pago, caja } } */
+export function completados(evs, vivo) {
+  const m = new Map(); evs.filter(e => e.tipo === "dato" && vivo(e.id) && e.ref).sort((a, b) => a.t - b.t).forEach(e => { const d = m.get(e.ref) || {}; ["resp", "pago", "caja"].forEach(k => { if (e[k]) d[k] = e[k]; }); if (e.obs) d.obs = d.obs ? d.obs + ". " + e.obs : e.obs; m.set(e.ref, d); }); return m;
+}
+
 /* cfg = { lugares, productos, autoHoras }   →   estado calculado hasta «ahora» */
 export function calcular(eventos, cfg, ahora = Date.now()) {
   const lug = cfg.lugares.map(l => l.id), autoMs = (cfg.autoHoras == null ? 12 : cfg.autoHoras) * 3600000;
@@ -36,8 +41,8 @@ export function calcular(eventos, cfg, ahora = Date.now()) {
   /* productos creados o corregidos por voz: valen desde siempre (así una nota vieja también los reconoce) */
   evs.filter(e => e.tipo === "producto" && vivo(e.id) && e.prod).sort((a, b) => a.t - b.t).forEach(e => { st.prods[e.prod.id] = Object.assign({}, st.prods[e.prod.id] || {}, e.prod); });
 
-  /* lo que se completó después (quién fue, una observación) se pega al registro original */
-  const datos = new Map(); evs.filter(e => e.tipo === "dato" && vivo(e.id) && e.ref).sort((a, b) => a.t - b.t).forEach(e => { const d = datos.get(e.ref) || {}; if (e.resp) d.resp = e.resp; if (e.obs) d.obs = d.obs ? d.obs + ". " + e.obs : e.obs; datos.set(e.ref, d); });
+  /* lo que se completó después (quién fue, una observación, con qué se pagó) se pega al registro original */
+  const datos = completados(evs, vivo);
   const conLlegada = new Set(evs.filter(e => e.tipo === "recepcion" && vivo(e.id)).map(e => e.ref));
   const cola = evs.filter(e => vivo(e.id) && e.tipo !== "anula" && e.tipo !== "dato").map(e => datos.has(e.id) ? Object.assign({}, e, datos.get(e.id), { obs: [e.obs, datos.get(e.id).obs].filter(Boolean).join(". ") || undefined }) : e);
   /* Un envío que nadie confirmó en «autoHoras» se da por recibido completo, a esa hora, y queda marcado. */

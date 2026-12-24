@@ -9,6 +9,8 @@ Versión nueva de Rex. No reemplaza a la página publicada (`index.html`, V8): v
 - **Mapa 3D** de los lugares, conectado al mismo inventario (viene de V8).
 - **Responsable en cada registro**: se pregunta siempre y nunca pasa de un registro al siguiente. Las consultas no lo piden.
 - **Modo práctica** (`?practica`): un día de ejemplo para aprender; nada de lo que se hace ahí llega a la hoja.
+- **Oficina** (solo en los equipos de los dueños): un orquestador reparte la pregunta entre tres agentes que se consultan entre sí. **Contabilidad** lee la hoja «Control Financiero» sin cambiarla, **bodega** lee el inventario y **página web** lee www.frutireex.com. También muestra lo que no cuadra entre los tres: algo pagado que no entró, una compra sin precio, más vasos gastados que vendidos, un precio distinto en la página.
+- **Gastos y cierre de caja** por voz o en pantalla: «Pagué cinco dólares de taxi con la caja», «Vamos a cerrar la caja». La diferencia la calcula el código.
 - **Fotos y PDF** de facturas, **conteos** por voz o en pantalla, y texto escrito.
 - Todo queda en una hoja de Google privada, con fecha, hora y responsable.
 
@@ -16,7 +18,7 @@ Versión nueva de Rex. No reemplaza a la página publicada (`index.html`, V8): v
 | Carpeta | Qué tiene |
 | --- | --- |
 | `agentes/` | Las habilidades: un archivo de texto por microagente. Se editan sin programar |
-| `app/` | La página. `lenguaje.js` (números, medidas, productos), `motor.js` (inventario por eventos), `herramientas.js` (lo único que un agente puede hacer), `agentes.js` (orquestador, especialistas, auditor y segundo oído), `vivo.js` (Gemini Live), `lugares.js` (la página de cada lugar y la ficha de un producto), `mapa.js` y `mapa3d.js` (el mapa), `practica.js` (el día de ejemplo) |
+| `app/` | La página. `lenguaje.js` (números, medidas, productos), `motor.js` (inventario por eventos), `herramientas.js` (lo único que un agente puede hacer), `agentes.js` (orquestador, especialistas, auditor y segundo oído), `vivo.js` (Gemini Live), `lugares.js` (la página de cada lugar y la ficha de un producto), `mapa.js` y `mapa3d.js` (el mapa), `practica.js` (el día de ejemplo). La Oficina: `cuentas.js` (contabilidad), `web.js` (página web), `cruces.js` (lo que no cuadra), `oficina.js` (orquestador, agentes y auditor de cifras) y `oficina-vista.js` (la pantalla) |
 | `servidor/` | `Bodega.gs`, el programa de la hoja de Google. Guarda la clave y reparte llaves de un solo uso |
 | `tests/` | Pruebas de node, simulación del negocio y prueba de la página completa |
 
@@ -25,6 +27,9 @@ Versión nueva de Rex. No reemplaza a la página publicada (`index.html`, V8): v
 - Ninguna cantidad ni medida se guarda si no se dijo: el auditor compara lo que entendió el agente con lo que se transcribió.
 - El nombre del responsable solo vale si se dijo en ese mismo pedido: `agentes.js` borra el que el agente repita por su cuenta y Rex lo pregunta. Un nombre que nadie ha usado se confirma una vez.
 - Lavar o picar fruta no crea fruta: sale de la que ya había, de otro lugar o de un proveedor, y si no consta se pregunta.
+- En la Oficina, un número que no salió de una herramienta no se muestra: el auditor de cifras hace repetir la respuesta y, si insiste, contesta el código.
+- A quien le pagan no es el responsable: «le pagué veinte a Luis» pregunta «¿Quién pagó?».
+- La contabilidad solo se lee. El servidor la entrega únicamente a los equipos con enlace de dueño; un equipo del personal no recibe gastos ni cierres.
 - Los registros no se borran: se anulan o se corrigen, y el inventario se vuelve a calcular.
 - Aquí no van claves, enlaces de conexión ni nombres reales. `construir.mjs` se detiene si encuentra una clave.
 
@@ -33,6 +38,7 @@ Versión nueva de Rex. No reemplaza a la página publicada (`index.html`, V8): v
 cd pruebas
 npm install esbuild qrcode-generator playwright
 node tests/nucleo.test.mjs
+node tests/oficina.test.mjs
 node tests/negocio.sim.mjs 21 60000
 node construir.mjs index.html
 node tests/pagina.test.mjs index.html
@@ -40,3 +46,10 @@ node tests/pagina.test.mjs index.html
 
 ## Empezar de cero o cambiar el enlace
 En el editor de Apps Script: `bodegaVaciar` borra los registros (deja lugares, personas, productos y ajustes) y `bodegaCambiarEnlace` anula los enlaces anteriores y crea uno nuevo en la pestaña «Conexión».
+
+## Enlaces: personal y dueños
+En el editor de Apps Script, `bodegaEnlaceDuenos` crea el enlace de los dueños y lo deja en la pestaña «Conexión» de la hoja privada. Ese enlace abre la Oficina con ventas, gastos y caja: no se comparte con el personal.
+
+## Con qué piensa cada agente
+Todos trabajan con Gemini, que es gratis hasta su cupo diario. En la pestaña «Ajustes» de la hoja se puede cambiar cada uno con `modelo_orquestador`, `modelo_contabilidad`, `modelo_bodega` y `modelo_pagina`: `gratis`, `haiku`, `sonnet`, `opus` o el nombre exacto del modelo. Los de Claude necesitan la propiedad `ANTHROPIC_KEY` en el proyecto de Apps Script (la pone el dueño) y se detienen al llegar a `tope_claude_mes`, en dólares. Si no hay clave, saldo o respuesta, contesta Gemini.
+La voz en vivo siempre es Gemini Live: Claude no tiene voz en tiempo real.

@@ -51,7 +51,7 @@ function aplicarConfig(c) {
   if (app.lugar && !app.cfg.lugares.some(x => x.id === app.lugar)) app.lugar = ""; if (c.hoja) { app.hojaUrl = "https://docs.google.com/spreadsheets/d/" + c.hoja + "/edit"; ls.poner("hojaUrl", app.hojaUrl); }
 }
 const esDueno = () => app.practica || !!app.dueno;
-async function traer(u, tipo) { const ab = new AbortController(), id = setTimeout(() => ab.abort(), 15000); try { const r = await fetch(u, { credentials: "omit", signal: ab.signal }); if (!r.ok) throw new Error("contestó " + r.status); return tipo === "json" ? await r.json() : await r.text(); } catch (e) { throw new Error(e.name === "AbortError" ? "tardó demasiado" : navigator.onLine === false ? "no hay internet" : e.message); } finally { clearTimeout(id); } }
+async function traer(u, tipo) { const ab = new AbortController(), id = setTimeout(() => ab.abort(), 15000); try { const r = await fetch(u, { credentials: "omit", signal: ab.signal }); if (!r.ok) throw new Error("contestó " + r.status); return tipo === "json" ? await r.json() : await r.text(); } catch (e) { throw new Error(e.name === "AbortError" ? "tardó demasiado" : navigator.onLine === false ? "no hay internet" : /failed to fetch|networkerror|load failed/i.test(e.message) ? "no se pudo conectar" : e.message); } finally { clearTimeout(id); } }
 /* Contabilidad y página web, solo en los equipos de los dueños. La hoja contesta «igual» si nadie la tocó: con la Oficina abierta se pregunta cada 20 segundos. */
 let tConta = 0, pidiendoC = false; async function verConta(ya) {
   if (!esDueno() || pidiendoC) return; const pinta = pintar; if (app.practica) { if (!cuentas.hay()) { cuentas.poner(contaDeEjemplo(app.cfg)); pinta(); } web.leer().then(pinta); return; } if (!nube.conectada()) return;
