@@ -238,13 +238,18 @@ export function enLetras(n, fem) {
 }
 const FEM = /^(cajas?|fundas?|funditas?|latas?|ollas?|bandejas?|pacas?|cubetas?|botellas?|tandas?|manos?|unidad|unidades|jabas?|gavetas?|tapas?|servilletas?|aguas?|onzas?|libras?|tarrinas?|bolsas?|entradas?|llegadas?|mermas?|preparaciones|diferencias?|horas?)$/i;
 const UN = { kg: ["kilo", "kilos"], L: ["litro", "litros"], g: ["gramo", "gramos"], ml: ["mililitro", "mililitros"] };
+/* «$1.663,50» → «mil seiscientos sesenta y tres dólares con cincuenta centavos» */
+const dolares = t => t.replace(/([−-])?\$\s?(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?(?!\d)/g, (x, neg, ent, dec) => {
+  const n = +ent.replace(/\./g, ""), c = dec ? +(dec.length === 1 ? dec + "0" : dec) : 0, un = s => s.replace(/veintiuno$/, "veintiún").replace(/uno$/, "un"), C = c ? un(enLetras(c)) + (c === 1 ? " centavo" : " centavos") : "", D = n >= 1e6 ? num(n, 0) + " de dólares" : un(enLetras(n)) + (n === 1 ? " dólar" : " dólares");
+  return (neg ? "menos " : "") + (!n && c ? C : D + (C ? " con " + C : ""));
+});
 /* «2 baldes de frutilla» → «dos baldes de frutilla»; «5,5 kg» → «cinco kilos y medio»; «1 caja» → «una caja». Las horas y fechas no se tocan. */
 export function hablado(t) {
-  return String(t || "").replace(/(\d{1,2}:\d{2}|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)|(−|-)?(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))?(?:\s*(kg|L|g|ml)(?![a-záéíóúñ]))?(\s+([A-Za-zÁÉÍÓÚáéíóúñÑ]+))?/g, (todo, fecha, neg, ent, dec, u, resto, sig) => {
+  return dolares(String(t || "")).replace(/(\d) %/g, "$1 por ciento").replace(/(\d{1,2}:\d{2}|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)|(−|-)?(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))?(?:\s*(kg|L|g|ml)(?![a-záéíóúñ]))?(\s+([A-Za-zÁÉÍÓÚáéíóúñÑ]+))?/g, (todo, fecha, neg, ent, dec, u, resto, sig) => {
     if (fecha) return todo; const n = +ent.replace(/\./g, ""), d = dec ? +("0." + dec) : 0, v = n + d, m = neg ? "menos " : ""; resto = resto || "";
     if (u) { const [s, p] = UN[u]; if (!d) return m + (n === 1 ? "un " + s : enLetras(n) + " " + p) + resto; const f = d === 0.5 ? "medio" : d === 0.25 ? "cuarto" : ""; if (f && n === 0) return m + (f === "medio" ? "medio " + s : "un cuarto de " + s) + resto; if (f) return m + (n === 1 ? "un " + s : enLetras(n) + " " + p) + " y " + (f === "medio" ? "medio" : "un cuarto") + resto; if (u === "kg" || u === "L") { const x = Math.round(d * 1000), y = enLetras(x) + (u === "kg" ? " gramo" : " mililitro") + (x === 1 ? "" : "s"); return m + (n === 0 ? y : (n === 1 ? "un " + s : enLetras(n) + " " + p) + " y " + y) + resto; } return m + enLetras(n) + " coma " + (dec[0] === "0" ? "cero " + enLetras(+dec) : enLetras(+dec)) + " " + p + resto; }
     const fem = !!sig && FEM.test(sig), w = sig ? resto : ""; if (d === 0.5 && sig) return m + (n === 0 ? (fem ? "media" : "medio") + w.replace(/s$/, "") : n === 1 ? (fem ? "una" : "un") + w.replace(/s$/, "") + " y " + (fem ? "media" : "medio") : enLetras(n, fem) + w + " y " + (fem ? "media" : "medio")); if (d) return m + enLetras(n) + " coma " + (dec[0] === "0" ? "cero " + enLetras(+dec) : enLetras(+dec)) + resto;
-    return m + (v === 1 && sig ? (fem ? "una" : "un") : (sig && !fem ? enLetras(n).replace(/veintiuno$/, "veintiún").replace(/uno$/, "un") : enLetras(n, fem))) + resto;
+    return m + (v === 1 && sig ? (fem ? "una" : /^(al|de)$/.test(sig) ? "uno" : "un") : (sig && !fem ? enLetras(n).replace(/veintiuno$/, "veintiún").replace(/uno$/, "un") : enLetras(n, fem))) + resto;
   });
 }
 /* Cantidades dichas con su medida: «doce baldes» → [12, "balde"]. Sirve para comprobar que Rex dijo lo mismo que quedó guardado. */
