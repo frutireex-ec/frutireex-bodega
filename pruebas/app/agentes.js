@@ -212,9 +212,11 @@ export function crearAgentes({ skills, ctx, nube, H }) {
   }
   const canonico = m => { const w = singular(norm(m || "").split(" ")[0] || ""); return /^(u|un|und|unidad|unidade|suelto|pieza)$/.test(w) ? "unidad" : w; };
   /* solo = el agente llama otra vez sin que Rex haya hablado ni nadie haya contestado: se está respondiendo su propia pregunta. No vale: tiene que preguntar */
-  let ultPreg = null;
+  let ultPreg = null; const BORRAR = /\b(borr|anul|elimin|quit|cancel|desha[cz])[a-z]*\b/;
   function usarEnVoz(n, a, oyo = "", hilo = "", solo = false) { if (n === "oficina" && oficina()) return aOficina(a).then(r => ({ r, v: enVoz(r) }));
     if (solo && ultPreg && ultPreg.n === n) { const r = { ok: false, pregunta: ultPreg.p, oido: true, pista: "Nadie ha contestado todavía: haz solo la pregunta y espera." }; return { r, v: enVoz(r) }; } if (solo) a.confirmado = false;
+    /* «¿Quién lo anula?» … «Rosi», y el agente llama otra vez a corregir: es el nombre de aquel cambio, no otro registro por borrar */
+    if (n === "corregir" && ultPreg && ultPreg.n === "responsable" && a.responsable && !a.id && !(a.items || []).length && norm(oyo).split(" ").length <= 5 && !BORRAR.test(norm(oyo))) { n = "responsable"; a = { nombre: a.responsable }; }
     dichoAhora = oyo; const otros = /^(registrar|corregir)$/.test(n) && H.sonMas(); if (otros) { n = "registrar"; a = Object.assign({}, otros, a.responsable ? { responsable: a.responsable } : {}); } if (deLoQuePiden(n, a, oyo)) { n = "despachar"; a = { observacion: a.observacion }; } const g = guardia(n, a, oyo, hilo); if (g && g.ok === false && n === "registrar") H.pendiente(a); const r = g || usar(n, a), v = enVoz(r); dichoAhora = ""; ultPreg = r.pregunta ? { n: r.falta === "responsable" ? "responsable" : n, p: r.pregunta } : null; if (r.propone) dudaDe = r.propone; if (r.ok && ["registrar", "contar", "corregir", "recibir", "gasto", "cierre_caja"].includes(n)) dichoHoy.push(v); return { r, v }; }
   /* se preguntó «¿quién…?» y nadie lo ha dicho todavía */
   const faltaNombre = () => ultPreg && ultPreg.n === "responsable" && H.sinNombre().length ? ultPreg.p : "";

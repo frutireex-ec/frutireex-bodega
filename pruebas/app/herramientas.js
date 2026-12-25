@@ -474,6 +474,8 @@ export function crearHerramientas(ctx) {
         if (ya) m = ya; else if (N.length && !con2(m)) { const otro = st.movs.filter(x => sirve(x) && A() - x.t < 12 * 3600000 && con2(x)).pop(); if (!otro) { porBorrar = { id: m.id, t: A() }; return mal(`No encuentro nada reciente de ${lista([...new Set(N.filter(p => !Object.values(EN_CRUDO).includes(p) || N.length === 1).map(p => nom(P(p))))].slice(0, 2))}. Lo último fue: ${F.describir(m, true)}. ¿Borro eso?`, { requiere: "confirmar", pista: "Si dice que sí, repite corregir con que=anular y confirmado=true." }); } m = otro; }
         if (!ya && N.length && con2(m) && m.ev.items.some(i => !N.includes(i.p)) && !/\b(todo|envio|registro|pedido|movimiento|entrada|compra)\b/.test(dichoN())) a = Object.assign({}, a, { que: "cambiar", anular: undefined, items: m.ev.items.filter(i => N.includes(i.p)).map(i => ({ producto: i.p, cantidad: 0 })) });
         porBorrar = { id: m.id, t: A() };
+        /* nadie dijo «borra», «quita» ni «me equivoqué»: antes de borrar se pregunta */
+        if (!a.confirmado && dichoN() && !/\b(borr|anul|elimin|quit|cancel|desha[cz]|olvid|equivo|error|falsa)[a-z]*\b|\b(no|mal|nada)\b/.test(dichoN())) return mal(`¿Borro esto: ${F.describir(m, true)}?`, { requiere: "confirmar", pista: "Si dice que sí, repite corregir con que=anular y confirmado=true." });
       }
       /* lo de esta conversación, o lo último de este equipo si fue hace un momento */
       const suyo = deEsta.has(m.id) || (m.id === ctx.ultimo && (!oral() || (A() - (m.ev.creado || m.t) < 3 * MIN && (!pid.length || tiene(m)))));
