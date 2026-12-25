@@ -3,7 +3,7 @@
    en el local (aguas, quesos, chamoy dulce y salado, dulce de mora, tenedores armados, mango de la Babosa Chill).
    La hoja de Google manda: lo que se edita en «Productos», «Lugares» y «Personas» reemplaza a esto. Lo marcado con s:1 está por confirmar. */
 import V8 from "../../codigo/src/catalog.js";
-import { r3 } from "./lenguaje.js";
+import { r3, num, plural, singular, norm, esPeso, medir } from "./lenguaje.js";
 
 export const CATS = [["fruta", "Fruta"], ["base", "Crema y bases"], ["prep", "Preparados"], ["choco", "Chocolate"], ["top", "Toppings"], ["chill", "Chill"], ["bebida", "Bebidas"], ["desc", "Desechables"], ["limpieza", "Limpieza"], ["otro", "Otros"]];
 
@@ -69,6 +69,25 @@ export function paraHoja(lugares = LUGARES) {
       ["confirmar_llegada", "SÍ", "SÍ = lo que se envía queda «en camino» hasta que lo confirmen en el otro lugar. NO = entra de inmediato."]
     ]
   };
+}
+/* ───────────── La tabla de medidas (pestaña «Medidas») ─────────────
+   Un renglón por empaque: «Oreo · caja · 12 · fundas». Aquí se ve y se cambia cuánto trae cada uno; Rex convierte con esto. */
+const UNI_HOJA = { kg: "kilos", L: "litros", u: "unidades" };
+/* «15 kg» también son «15 fundas» o «33,1 libras» */
+export function mismoQue(p, e) {
+  const v = (p.e || []).filter(x => x[0] !== e[0] && x[1] > 0 && x[1] < e[1] && Math.abs(e[1] / x[1] - Math.round(e[1] / x[1])) < 0.002).sort((a, b) => b[1] - a[1]).slice(0, 1).map(x => `${num(e[1] / x[1], 0)} ${plural(x[0], Math.round(e[1] / x[1]))}`);
+  if (p.u === "kg") v.push(`${num(e[1] / 0.45359237, 1)} libras`); return v.join(", ");
+}
+export const filaMedida = (p, m, q, ok, quien) => [p.n, m, esc(q), UNI_HOJA[p.u] || "unidades", mismoQue(p, [m, q]), ok ? "SÍ" : "POR CONFIRMAR", quien || "", p.id + "|" + m];
+export const medidasParaHoja = productos => productos.filter(p => p.act !== false).flatMap(p => (p.e || []).filter(e => e[1] > 0).map(e => filaMedida(p, e[0], e[1], !p.s)));
+/* Pone en cada producto los empaques que dice la tabla. La unidad puede ser kilos, libras, litros, unidades u otro empaque del mismo producto («12 fundas») */
+export function ponerMedidas(productos, filas) {
+  const porId = new Map(productos.map(p => [p.id, p])), porN = new Map(productos.map(p => [norm(p.n), p])), de = new Map();
+  (filas || []).forEach(f => { const p = porId.get(String(f.id || "").split("|")[0].trim()) || porN.get(norm(f.p)), m = norm(f.m).split(" ")[0], n = typeof f.t === "number" ? f.t : nn(f.t); if (!p || !m || !(n > 0)) return; if (!de.has(p)) de.set(p, []); de.get(p).push({ m: String(f.m).trim().toLowerCase(), n, u: singular(norm(f.u).split(" ")[0] || ""), ok: /^(si|s|x|ok|confirmado|1|verdadero)$/.test(norm(f.ok)), quien: f.quien || "" }); });
+  de.forEach((v, p) => {
+    const e = [], base = { kg: "kilo", L: "litro", u: "unidad" }[p.u], lista = v.slice(); for (let k = 0; k < 4 && lista.length; k++) for (let i = lista.length - 1; i >= 0; i--) { const x = lista[i], u = x.u || base; let q = null; if (u === base || esPeso(u)) { const z = medir({ u: p.u, e: [], n: p.n }, x.n, u); q = z.q > 0 && !z.falta ? z.q : null; } else { const o = e.find(z => singular(norm(z[0])) === u); if (o) q = r3(x.n * o[1]); } if (q > 0) { e.push([x.m, q]); lista.splice(i, 1); } }
+    if (!e.length) return; const pos = m => v.findIndex(x => x.m === m); e.sort((a, b) => pos(a[0]) - pos(b[0])); p.e = e; p.medidas = 1; p.seguro = Object.fromEntries(v.map(x => [x.m, x.ok])); p.dijo = Object.fromEntries(v.filter(x => x.quien).map(x => [x.m, x.quien]));
+  }); return productos;
 }
 export function lugaresDeHoja(f) {
   return (f || []).filter(l => l.id && l.n).map(l => ({ id: l.id.trim(), n: l.n.trim(), tipo: /bod/i.test(l.tipo) ? "bodega" : /prod|coc/i.test(l.tipo) ? "produccion" : "local", de: partir(l.de, /[,;]/), sin: partir(l.sin, /[,;]/) }));

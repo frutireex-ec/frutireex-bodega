@@ -1,6 +1,7 @@
 /* Rex · conexión con la hoja de Google (Apps Script). Funciona sin internet: guarda aquí y sube cuando vuelve la señal. */
 import { base, dosMedidas, num, r3 } from "./lenguaje.js";
-import { TIPOS, minimo, horaDe } from "./motor.js";
+import { TIPOS, minimo, horaDe, diaDe, gasto } from "./motor.js";
+import { filaMedida } from "./catalogo.js";
 import { cuadrar, medioTxt } from "./cuentas.js";
 
 export function leerEnlace(hash) {
@@ -55,4 +56,22 @@ export function tablaInventario(H, cfg, cats) {
   });
   if (filas.length) filas[0][filas[0].length - 1] = new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 16).replace("T", " ");
   return { cab, filas };
+}
+
+/* ───────────── Las pestañas que se arman solas: Entregas, Novedades, Uso diario y Medidas ─────────────
+   Cada renglón lleva su clave en la última columna: si ya está en la hoja se cambia ahí mismo, si no se agrega. Solo van los que tocó algún registro nuevo. */
+export function tablasHoja(H, cfg, eventos, desde = 0, ahora = Date.now()) {
+  const st = H.estado(), n = id => (H.lugar(id) || {}).n || "", por = new Map(eventos.map(e => [e.id, e])), toca = eventos.filter(e => !e.n || e.n > desde), ids = new Set(), usos = new Map(), meds = new Map(), QUE = { merma: "dañado o botado", consumo: "gastado o regalado", venta: "vendido", preparacion: "usado para preparar", conteo: "usado o vendido, según el conteo", perdido: "se perdió" }, FU = { voz: "Voz (Rex)", whatsapp: "WhatsApp", foto: "Foto", pdf: "PDF", pantalla: "Pantalla", texto: "Escrito" };
+  const mira = (e, k = 0, an = false) => {
+    if (!e || k > 3) return; ids.add(e.id); if (e.ref) { ids.add(e.ref); if (["anula", "dato", "decision"].includes(e.tipo)) mira(por.get(e.ref) || (String(e.ref).startsWith("auto_") ? { id: e.ref, tipo: "recepcion", ref: e.ref.slice(5) } : null), k + 1, an || e.tipo === "anula"); }
+    const uso = (l, v, t) => (v || []).forEach(i => { if (l && i && i.p) { const c = [diaDe(t), l, i.p].join("|"); usos.set(c, usos.get(c) || an); } }); /* en cero solo va lo que se anuló */ if (["merma", "consumo", "venta"].includes(e.tipo)) uso(e.de, e.items, e.t); else if (e.tipo === "preparacion") uso(e.en, e.usa, e.t); else if (e.tipo === "conteo") uso(e.en, e.items, e.t); else if (["recepcion", "decision"].includes(e.tipo)) { const m = st.movs.find(x => x.id === e.id), tr = m && (m.envio || (m.dif && { de: m.dif.de })); if (tr) uso(tr.de, m.faltan || (m.dif && m.dif.items), e.t); }
+    if (e.tipo === "producto" && e.med) meds.set(e.prod.id + "|" + e.med.m, e);
+  }; toca.forEach(e => mira(e)); st.movs.forEach(m => { if (m.ev.auto && ahora - m.t < 26 * 3600000) { ids.add(m.ev.ref); ids.add(m.id); } });
+  const cuandoL = (t0, t) => t == null ? "" : (diaDe(t) === diaDe(t0) ? "" : diaDe(t).slice(8) + "/" + diaDe(t).slice(5, 7) + " ") + horaDe(t), vivas = H.entregas({ ids }), hay = new Set(vivas.map(x => x.id)), fecha = t => Date.parse(diaDe(t) + "T17:00:00Z");
+  const entrega = (x, estado) => [fecha(x.t), x.tipo === "entrada" ? "" : horaDe(x.t), cuandoL(x.t, x.llego), x.tipo === "entrada" ? "Proveedor" : n(x.de), n(x.a), H.resumenItems(x.items), [x.envio, x.entrego && x.entrego !== x.envio ? "entregó " + x.entrego : ""].filter(Boolean).join(", "), x.recibio, estado || x.estado, [x.obs, x.novedad].filter(Boolean).join(". "), FU[x.fuente] || x.fuente || "", x.id];
+  const Entregas = vivas.slice().reverse().map(x => entrega(x)); ids.forEach(id => { const e = por.get(id); if (!e || !["envio", "entrada"].includes(e.tipo) || hay.has(id)) return; const a = st.anulo[id]; if (a) Entregas.push(entrega({ id, tipo: e.tipo, t: e.t, de: e.de, a: e.a, items: (e.items || []).filter(i => H.producto(i.p)), envio: e.tipo === "envio" ? e.resp || "" : e.prov || "", entrego: "", recibio: e.tipo === "entrada" ? e.resp || "" : "", llego: null, obs: e.obs || "", novedad: "", fuente: e.fuente }, (/^(Corregido|Completado)/.test(a.obs) ? "Corregido" : "Anulado") + (a.resp ? " por " + a.resp : ""))); });
+  const per = H.percances().filter(x => ids.has(x.id)), hayP = new Set(per.map(x => x.id)), Novedades = per.map(x => [fecha(x.t), horaDe(x.t), n(x.l), x.que, x.items, x.de === "proveedor" ? "Proveedor" : n(x.de), x.envio, x.recibio, x.nota, x.fin, x.id]); ids.forEach(id => { const e = por.get(id), a = st.anulo[id]; if (e && a && !hayP.has(id) && (e.tipo === "merma" || e.tipo === "recepcion" && (e.obs || e.rechaza || e.items) || e.tipo === "entrada" && e.obs)) Novedades.push([fecha(e.t), horaDe(e.t), n(e.de || e.a), "Se anuló", "", "", "", e.resp || "", e.obs || "", "Anulado" + (a.resp ? " por " + a.resp : ""), id]); });
+  const Uso = [...usos.keys()].sort().map(k => { const [d, l, p] = k.split("|"), t0 = Date.parse(d + "T05:00:00Z"), g = gasto(st, t0, t0 + 86400000, l).find(x => x.p === p), P = H.producto(p), q = g ? g.q : 0, c = st.costos[p] || (P || {}).c || 0; return !P || !(Math.abs(q) > 0.0005 || usos.get(k)) ? null : [t0 + 12 * 3600000, n(l), P.n, H.cuanto(P, q, l), q, P.u === "u" ? "unidades" : P.u, g ? Object.keys(g.por).filter(x => Math.abs(g.por[x]) > 0.0005).map(x => QUE[x] || x).join(", ") : "", c > 0 ? Math.round(q * c * 100) / 100 : "", k]; }).filter(Boolean);
+  const Medidas = [...meds.values()].map(e => { const p = H.producto(e.prod.id), d = st.datos.get(e.id) || {}, x = p && (p.e || []).find(z => z[0] === e.med.m); return x ? filaMedida(p, x[0], x[1], !!(d.resp || e.resp), d.resp || e.resp || "") : null; }).filter(Boolean);
+  return Object.fromEntries(Object.entries({ Entregas, Novedades, "Uso diario": Uso, Medidas }).filter(x => x[1].length));
 }

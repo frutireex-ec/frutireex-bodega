@@ -71,11 +71,15 @@ export const enPlural = n => { const [w, ...r] = n.split(" "); return /[sbcfghjk
 /* «vasos Medium» → «vaso Medium», «tenedores armados» → «tenedor armado». Las marcas no cambian. */
 export const enSingular = n => n.split(" ").map(w => /^[a-záéíóúñü]+$/.test(w) ? singular(w) : w).join(" ");
 export const lista = a => a.length <= 1 ? (a[0] || "") : a.slice(0, -1).join(", ") + (/^h?i(?!e)/i.test(norm(a[a.length - 1])) ? " e " : " y ") + a[a.length - 1];
+/* «la leche en polvo», «los vasos Medium», «el azúcar»: el artículo que le toca al nombre de un producto */
+export const conArticulo = n => { const w = norm(String(n).split(" ")[0]), s = /s$/.test(w) && !/^(oasis)$/.test(w), u = singular(w), fem = /^(leche|nuez|sal|base|nutella|miel|torre|llave)$/.test(u) || (/a$/.test(u) && !/^(agua|mapa|dia)$/.test(u)) || (s && u === "agua"); return (s ? (fem ? "las " : "los ") : (fem ? "la " : "el ")) + n; };
 export const CAP = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 
 /* ───────────── Medidas ───────────── */
 const PESOS = { kg: 1, kilo: 1, kilogramo: 1, k: 1, g: 0.001, gr: 0.001, gramo: 0.001, lb: 0.45359, libra: 0.45359, quintal: 45.359, qq: 45.359, arroba: 11.34, onza: 0.02835, oz: 0.02835, tonelada: 1000 };
 const LIQ = { l: 1, lt: 1, litro: 1, ml: 0.001, mililitro: 0.001, cc: 0.001, galon: 3.785, gal: 3.785 };
+/* kilos, libras y litros valen lo mismo para todos los productos */
+export const esPeso = w => w in PESOS || w in LIQ || w in UNID;
 const UNID = { u: 1, un: 1, und: 1, uni: 1, unid: 1, unidad: 1, unidade: 1, pieza: 1, uno: 1, docena: 12, par: 2, ciento: 100 };
 /* Otras formas de decir el mismo empaque */
 const IGUAL = { tarro: "tarro", tarrina: "tarro", pomo: "frasco", bote: "frasco", botella: "botella", cajon: "caja", cartón: "caja", carton: "caja", cajita: "caja", cartone: "caja",

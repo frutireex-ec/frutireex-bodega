@@ -17,6 +17,7 @@ var BOD = {
   N: 'BODEGA_N',                 /* cuántos registros hay */
   INV: 'BODEGA_INV_N',           /* hasta qué registro está al día la pestaña Inventario */
   EPOCA: 'BODEGA_EPOCA',         /* cambia cuando la hoja se vacía para empezar de cero: los equipos se enteran y también empiezan */
+  FILA: 'BODEGA_FILA',           /* en qué fila están los nombres de las columnas: 1 (hoja vieja) o 4 (ordenada como la de contabilidad) */
   URL: '',                       /* dirección de la implementación de pruebas (se escribe solo en el editor) */
   WEB: 'https://frutireex-ec.github.io/frutireex-bodega/pruebas/',   /* donde se publica la página; el enlace de conexión apunta ahí */
   API: 'https://generativelanguage.googleapis.com/v1beta/',
@@ -28,17 +29,40 @@ var BOD = {
 };
 
 var BOD_HOJAS = {
-  Movimientos: ['Fecha', 'Hora', 'Movimiento', 'Producto', 'Cantidad', 'Medida', 'En unidad base', 'Unidad', 'Sale de', 'Entra a', 'Responsable', 'Observación', 'Cómo llegó', 'Costo', 'Proveedor', 'Estado', 'Registro', 'Equipo'],
-  Inventario: ['Producto'],
-  Gastos: ['Fecha del gasto', 'Categoría', 'Proveedor / persona', 'Detalle', 'Cantidad', 'Medida', 'Valor unit.', 'IVA $', 'Total', 'Estado', 'Pagado con', 'Observaciones', 'Lugar', 'Responsable', 'Cómo llegó', 'Vale', 'Registro', 'Equipo'],
-  Cierres: ['Fecha', 'Lugar', 'Venta según sistema', 'Fondo inicial', 'Gastos pagados con la caja', 'Efectivo contado', 'Transferencias', 'Efectivo de ventas', 'Total cobrado', 'Diferencia', 'Estado', 'Retiro', 'Fondo que queda', 'Observaciones', 'Responsable', 'Vale', 'Registro', 'Equipo'],
-  Documentos: ['Fecha', 'Tipo', 'Nombre', 'Resumen', 'Registros creados', 'Enlace', 'Huella', 'Equipo'],
-  Lugares: ['Id', 'Nombre', 'Tipo', 'Se abastece de', 'Otros nombres', 'Activo'],
-  Personas: ['Nombre', 'Apodos', 'Lugar', 'Activo'],
-  Productos: ['Id', 'Nombre', 'Categoría', 'Unidad', 'Empaques', 'Otros nombres', 'Mínimos', 'Costo', 'Proveedor', 'Dura (días)', 'Activo'],
-  Ajustes: ['Ajuste', 'Valor', 'Para qué sirve'],
+  Inventario: ['PRODUCTO'],
+  Entregas: ['FECHA', 'SALIÓ', 'LLEGÓ', 'DE', 'A', 'QUÉ SE ENTREGÓ', 'QUIÉN LO ENVIÓ', 'QUIÉN LO RECIBIÓ', 'ESTADO', 'NOVEDAD', 'CÓMO SE ANOTÓ', 'REGISTRO'],
+  Movimientos: ['FECHA', 'HORA', 'MOVIMIENTO', 'PRODUCTO', 'CANTIDAD', 'MEDIDA', 'EN UNIDAD BASE', 'UNIDAD', 'SALE DE', 'ENTRA A', 'RESPONSABLE', 'OBSERVACIÓN', 'CÓMO SE ANOTÓ', 'COSTO', 'PROVEEDOR', 'ESTADO', 'REGISTRO', 'EQUIPO'],
+  Novedades: ['FECHA', 'HORA', 'LUGAR', 'QUÉ PASÓ', 'PRODUCTOS', 'DE DÓNDE VENÍA', 'QUIÉN LO ENVIÓ', 'QUIÉN LO RECIBIÓ O REPORTÓ', 'DETALLE', 'EN QUÉ QUEDÓ', 'REGISTRO'],
+  'Uso diario': ['FECHA', 'LUGAR', 'PRODUCTO', 'SE USÓ', 'EN UNIDAD BASE', 'UNIDAD', 'EN QUÉ', 'COSTO APROX.', 'REGISTRO'],
+  Gastos: ['FECHA DEL GASTO', 'CATEGORÍA', 'PROVEEDOR / PERSONA', 'DETALLE', 'CANTIDAD', 'UM', 'VALOR UNIT.', 'IVA $', 'TOTAL', 'ESTADO', 'PAGADO CON', 'OBSERVACIONES', 'LUGAR', 'RESPONSABLE', 'CÓMO SE ANOTÓ', 'VALE', 'REGISTRO', 'EQUIPO'],
+  Cierres: ['FECHA', 'LUGAR', 'VENTA SEGÚN SISTEMA', 'FONDO INICIAL', 'GASTOS PAGADOS CON LA CAJA', 'EFECTIVO CONTADO AL CIERRE', 'TRANSFERENCIAS DEL DÍA', 'EFECTIVO DE VENTAS', 'TOTAL COBRADO', 'DIFERENCIA', 'ESTADO', 'RETIRO', 'FONDO QUE QUEDA', 'OBSERVACIONES', 'RESPONSABLE', 'VALE', 'REGISTRO', 'EQUIPO'],
+  Medidas: ['PRODUCTO', 'MEDIDA', 'TRAE', 'UNIDAD', 'SE LEE ASÍ', '¿CONFIRMADO?', 'QUIÉN LO DIJO', 'REGISTRO'],
+  Productos: ['ID', 'PRODUCTO', 'CATEGORÍA', 'UNIDAD', 'EMPAQUES (se cambian en Medidas)', 'OTROS NOMBRES', 'MÍNIMOS', 'COSTO', 'PROVEEDOR', 'DURA (DÍAS)', 'ACTIVO'],
+  Lugares: ['ID', 'NOMBRE', 'TIPO', 'SE ABASTECE DE', 'OTROS NOMBRES', 'ACTIVO'],
+  Personas: ['NOMBRE', 'APODOS', 'LUGAR', 'ACTIVO'],
+  Ajustes: ['AJUSTE', 'VALOR', 'PARA QUÉ SIRVE'],
+  Documentos: ['FECHA', 'TIPO', 'NOMBRE', 'RESUMEN', 'REGISTROS CREADOS', 'ENLACE', 'HUELLA', 'EQUIPO'],
   Eventos: ['Id', 'N', 'Cuándo pasó', 'Tipo', 'Datos', 'Cuándo llegó', 'Equipo']
 };
+/* Cómo se ve cada pestaña, igual que en el Control Financiero de contabilidad: título, para qué sirve, los nombres de las columnas en la fila 4,
+   naranja lo que escribe una persona y gris lo que llena Rex. t = título, s = para qué sirve, c = color de la pestaña, m = columnas que se escriben a mano,
+   w = anchos, f = [columnas de fecha], h = [columnas de hora o texto], d = [columnas de dinero], filtro = se puede filtrar por persona, día o lugar */
+var BOD_VISTA = {
+  Inventario: { t: 'INVENTARIO', s: 'Lo que hay en cada lugar en este momento, en su empaque y en kilos, litros o unidades. Lo escribe Rex con cada registro: no se llena a mano.', c: '#2E8B57', m: [], w: [190, 130] },
+  Entregas: { t: 'ENTREGAS', s: 'Constancia de cada entrega: quién la envió, quién la recibió, a qué hora y cómo llegó. Una fila por entrega.', c: '#2E8B57', m: [], w: [90, 70, 80, 130, 130, 300, 140, 140, 190, 260, 110, 120], f: [1], h: [2, 3], filtro: true },
+  Movimientos: { t: 'MOVIMIENTOS', s: 'Todo lo que entró, salió, llegó, se preparó, se dañó, se gastó o se contó. Una fila por producto. Lo corregido o borrado no desaparece: queda marcado en ESTADO.', c: '#4A7BB7', m: [], w: [90, 60, 130, 190, 80, 80, 90, 70, 130, 130, 120, 280, 110, 70, 150, 130, 120, 90], f: [1], hh: [2], d: [14], filtro: true },
+  Novedades: { t: 'NOVEDADES', s: 'Lo que llegó con problemas, incompleto o no se aceptó, y lo que se dañó: quién lo envió, quién lo recibió y en qué quedó.', c: '#C00000', m: [], w: [90, 60, 130, 150, 230, 130, 130, 170, 280, 180, 120], f: [1], h: [2], filtro: true },
+  'Uso diario': { t: 'USO DIARIO', s: 'Cuánto se usó de cada producto cada día y en cada lugar: lo preparado, lo dañado, lo regalado y lo que falta entre dos conteos (lo vendido).', c: '#2E8B57', m: [], w: [90, 140, 200, 150, 90, 80, 240, 100, 170], f: [1], d: [8], filtro: true },
+  Gastos: { t: 'GASTOS ANOTADOS CON REX', s: 'Las mismas columnas de EGRESOS del Control Financiero, para pasarlos sin volver a escribirlos.', c: '#E8A33D', m: [], w: [90, 150, 150, 230, 70, 60, 80, 60, 80, 90, 150, 220, 130, 120, 110, 100, 120, 90], f: [1], d: [7, 8, 9], filtro: true },
+  Cierres: { t: 'CIERRES DE CAJA ANOTADOS CON REX', s: 'Las mismas columnas de CIERRE del Control Financiero. La diferencia la calcula Rex.', c: '#E8A33D', m: [], w: [90, 130, 100, 90, 110, 110, 110, 100, 90, 90, 100, 80, 90, 230, 120, 100, 120, 90], f: [1], d: [3, 4, 5, 6, 7, 8, 9, 10, 12, 13], filtro: true },
+  Medidas: { t: 'MEDIDAS', s: 'Cuánto trae cada empaque. Rex convierte con esta tabla: «una caja de Oreo», «cinco fundas» o «diez kilos» van a la misma cuenta. Cambia aquí TRAE y UNIDAD, o agrega una fila; Rex lo lee en menos de un minuto.', c: '#E8A33D', m: [1, 2, 3, 4, 6], w: [200, 100, 80, 100, 330, 130, 130, 150] },
+  Productos: { t: 'PRODUCTOS', s: 'La lista de productos, cómo más les dicen y el mínimo de cada lugar (B = bodega, P = producción, L1 y L2 = locales). Con el mínimo Rex avisa que algo se está acabando.', c: '#999999', m: [2, 3, 4, 6, 7, 8, 9, 10, 11], w: [120, 190, 120, 70, 210, 300, 190, 70, 170, 80, 70] },
+  Lugares: { t: 'LUGARES', s: 'Los lugares y cómo se les dice al hablar.', c: '#999999', m: [2, 3, 4, 5, 6], w: [60, 180, 110, 130, 380, 80] },
+  Personas: { t: 'PERSONAS', s: 'El equipo, con sus apodos separados por comas. Rex reconoce a cada quien por cualquiera de ellos.', c: '#999999', m: [1, 2, 3, 4], w: [150, 380, 150, 80] },
+  Ajustes: { t: 'AJUSTES', s: 'Cómo se comporta Rex. Cambia solo la columna VALOR.', c: '#999999', m: [2], w: [200, 160, 620] },
+  Documentos: { t: 'DOCUMENTOS', s: 'Las facturas, fotos y chats de WhatsApp que ya se leyeron.', c: '#999999', m: [], w: [120, 90, 230, 420, 90, 260, 120, 100], f: [1] }
+};
+var BOD_ORDEN = ['INICIO', 'Inventario', 'Entregas', 'Movimientos', 'Novedades', 'Uso diario', 'Gastos', 'Cierres', 'Medidas', 'Productos', 'Lugares', 'Personas', 'Ajustes', 'Documentos', 'Conexión'];
 
 /* En qué columna está cada cosa cuando un registro se anula o se completa: [vale, responsable, observación, registro] */
 var BOD_COL = { Movimientos: [16, 11, 12, 17], Gastos: [16, 14, 12, 17], Cierres: [16, 15, 14, 17] };
@@ -120,13 +144,31 @@ function bodLibro_() {
   return BOD_SS_;
 }
 function bodHoja_(n) { return bodLibro_().getSheetByName(n); }
+/* En qué fila están los nombres de las columnas. Eventos y Conexión siempre en la primera */
+var BOD_FILA_;
+function bodFila_(n) { if (n === 'Eventos' || n === 'Conexión') return 1; if (BOD_FILA_ == null) BOD_FILA_ = parseInt(props().getProperty(BOD.FILA) || '1', 10) || 1; return BOD_FILA_; }
+/* Cuántas filas de datos hay, y las filas */
+function bodDatos_(n, col, ancho) { var h = bodHoja_(n), f0 = bodFila_(n), u = h ? h.getLastRow() : 0; return u > f0 ? h.getRange(f0 + 1, col || 1, u - f0, ancho || 1) : null; }
 /* La pestaña con sus títulos; si no está, la crea */
 function bodHojaCon_(n) {
   var h = bodHoja_(n); if (h) return h;
-  h = bodLibro_().insertSheet(n); var c = BOD_HOJAS[n];
-  h.getRange(1, 1, 1, c.length).setValues([c]).setFontWeight('bold').setBackground('#1f7a3d').setFontColor('#ffffff'); h.setFrozenRows(1);
-  if (n === 'Gastos' || n === 'Cierres') h.getRange('A:A').setNumberFormat('dd/mm/yyyy');
-  return h;
+  h = bodLibro_().insertSheet(n); bodVestir_(h, n); return h;
+}
+/* Títulos, colores, anchos y formatos de una pestaña. Se puede repetir: no toca los datos */
+function bodVestir_(h, n, cab) {
+  var v = BOD_VISTA[n], f0 = bodFila_(n), c = cab || BOD_HOJAS[n], max = h.getMaxRows();
+  if (f0 >= 4 && v) {
+    h.getRange(1, 1).setValue(v.t).setFontFamily('Arial').setFontSize(16).setFontWeight('bold').setFontColor('#B5254A');
+    h.getRange(2, 1).setValue(v.s).setFontFamily('Arial').setFontSize(9).setFontColor('#555555');
+    h.getRange(3, 1).setValue(v.m.length ? 'Naranja = escribir tú · Gris = automático' : 'Todo esto lo llena Rex: no se escribe a mano').setFontFamily('Arial').setFontSize(9).setFontWeight('bold').setFontColor(v.m.length ? '#E8A33D' : '#5B5B6B');
+    h.setTabColor(v.c); h.setRowHeight(f0, 36);
+  }
+  var r = h.getRange(f0, 1, 1, c.length); r.setValues([c]).setFontFamily('Arial').setFontSize(10).setFontWeight('bold').setFontColor('#ffffff').setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true);
+  r.setBackgrounds([c.map(function (x, i) { return v && v.m.indexOf(i + 1) >= 0 ? '#E8A33D' : '#5B5B6B'; })]); h.setFrozenRows(f0);
+  if (!v) return;
+  (v.w || []).forEach(function (w, i) { h.setColumnWidth(i + 1, w); });
+  var col = function (i, f) { h.getRange(f0 + 1, i, max - f0, 1).setNumberFormat(f); };
+  (v.f || []).forEach(function (i) { col(i, 'dd/mm/yyyy'); }); (v.hh || []).forEach(function (i) { col(i, 'hh:mm'); }); (v.h || []).forEach(function (i) { col(i, '@'); }); (v.d || []).forEach(function (i) { col(i, '$#,##0.00'); });
 }
 /* Cada equipo pregunta cada pocos segundos si hay algo nuevo: eso se contesta de la memoria rápida, sin tocar la hoja. */
 function bodRapido_() {
@@ -170,14 +212,14 @@ function bodGuardar_(q, equipo, dueno) {
       Object.keys(otras).forEach(function (k) { var hm = bodHojaCon_(k); hm.getRange(hm.getLastRow() + 1, 1, otras[k].length, otras[k][0].length).setValues(otras[k]); });
       /* anular un registro, o completarle el responsable o una observación, se ve en sus mismas filas */
       if (cambios.length) Object.keys(BOD_COL).forEach(function (k) {
-        var hm = bodHoja_(k), c4 = BOD_COL[k]; if (!hm || hm.getLastRow() < 2) return;
-        var ids = hm.getRange(2, c4[3], hm.getLastRow() - 1, 1).getValues();
+        var hm = bodHoja_(k), c4 = BOD_COL[k], f1 = bodFila_(k) + 1; if (!hm || hm.getLastRow() < f1) return;
+        var ids = hm.getRange(f1, c4[3], hm.getLastRow() - f1 + 1, 1).getValues();
         cambios.forEach(function (c) { ids.forEach(function (f, i) {
           /* quién lo cambió, en las filas nuevas del registro corregido */
-          if (c.nuevo && c.resp && f[0] === c.nuevo) { var z = hm.getRange(i + 2, c4[2]); z.setValue(bodCelda_([z.getValue(), 'Cambiado por ' + c.resp].filter(String).join('. '))); return; }
+          if (c.nuevo && c.resp && f[0] === c.nuevo) { var z = hm.getRange(i + f1, c4[2]); z.setValue(bodCelda_([z.getValue(), 'Cambiado por ' + c.resp].filter(String).join('. '))); return; }
           if (f[0] !== (c.tipo === 'dato' && c.de ? c.de : c.ref)) return; /* un «dato» con «de» dice quién anuló ese registro */
-          if (c.tipo === 'anula' || c.de) hm.getRange(i + 2, c4[0]).setValue((c.nuevo || /^(Corregido|Completado)/.test(c.obs || '') ? 'CORREGIDO' : 'ANULADO') + (c.resp ? ' por ' + bodCelda_(c.resp) : ''));
-          else { if (c.resp) hm.getRange(i + 2, c4[1]).setValue(bodCelda_(c.resp)); if (c.obs) { var o = hm.getRange(i + 2, c4[2]); o.setValue(bodCelda_([o.getValue(), c.obs].filter(String).join('. '))); } }
+          if (c.tipo === 'anula' || c.de) hm.getRange(i + f1, c4[0]).setValue((c.nuevo || /^(Corregido|Completado)/.test(c.obs || '') ? 'CORREGIDO' : 'ANULADO') + (c.resp ? ' por ' + bodCelda_(c.resp) : ''));
+          else { if (c.resp) hm.getRange(i + f1, c4[1]).setValue(bodCelda_(c.resp)); if (k === 'Movimientos' && (c.prov || c.entrega)) hm.getRange(i + f1, 15).setValue(bodCelda_(c.prov || c.entrega)); if (c.obs) { var o = hm.getRange(i + f1, c4[2]); o.setValue(bodCelda_([o.getValue(), c.obs].filter(String).join('. '))); } }
         }); });
       });
       if (productos.length) productos.forEach(bodProducto_);
@@ -194,9 +236,9 @@ function bodGuardar_(q, equipo, dueno) {
 
 /* Un producto que se agregó por voz, o un empaque que se aprendió, queda en la pestaña «Productos» para que lo revisen. */
 function bodProducto_(p) {
-  var h = bodHoja_('Productos'), u = h.getLastRow(), ids = u > 1 ? h.getRange(2, 1, u - 1, 1).getValues().map(function (f) { return String(f[0]); }) : [], i = ids.indexOf(p.id);
+  var h = bodHoja_('Productos'), d = bodDatos_('Productos'), ids = d ? d.getValues().map(function (f) { return String(f[0]); }) : [], i = ids.indexOf(p.id);
   var emp = (p.e || []).map(function (e) { return e[0] + ' = ' + String(e[1]).replace('.', ','); }).join('; ');
-  if (i >= 0) { if (emp) h.getRange(i + 2, 5).setValue(bodCelda_(emp)); }
+  if (i >= 0) { if (emp) h.getRange(i + bodFila_('Productos') + 1, 5).setValue(bodCelda_(emp)); }
   else if (p.n) h.appendRow([p.id, p.n, 'Otros', p.u || 'u', emp, (p.sin || []).join(', '), '', '', '', '', 'SÍ'].map(bodCelda_));
   CacheService.getScriptCache().remove('bod_config');
 }
@@ -224,27 +266,50 @@ function bodInventario_(q) {
   try {
     var antes = parseInt(props().getProperty(BOD.INV) || '-1', 10);
     if (q.n < antes) return { ok: true, saltado: true };
-    var h = bodHoja_('Inventario'), filas = [q.cab].concat(q.filas || []).map(function (f) { return bodAncho_(f, q.cab.length); });
-    h.clearContents();
-    h.getRange(1, 1, filas.length, q.cab.length).setValues(filas);
-    h.getRange(1, 1, 1, h.getMaxColumns()).setFontWeight('bold').setBackground('#1f7a3d').setFontColor('#ffffff');
-    h.setFrozenRows(1); h.setFrozenColumns(1);
+    var h = bodHojaCon_('Inventario'), f0 = bodFila_('Inventario'), cab = q.cab.map(function (x) { return String(x).toUpperCase(); }), filas = (q.filas || []).map(function (f) { return bodAncho_(f, cab.length); }), antesCab = h.getRange(f0, 1, 1, cab.length).getValues()[0].join('|');
+    if (h.getLastRow() >= f0) h.getRange(f0, 1, h.getLastRow() - f0 + 1, Math.max(h.getLastColumn(), cab.length)).clearContent();
+    if (antesCab !== cab.join('|')) { bodVestir_(h, 'Inventario', cab); h.setFrozenColumns(1); } else h.getRange(f0, 1, 1, cab.length).setValues([cab]);
+    if (filas.length) h.getRange(f0 + 1, 1, filas.length, cab.length).setValues(filas);
+    /* Entregas, Novedades, Uso diario y Medidas: la página las calcula y aquí se ponen en su fila */
+    Object.keys(q.tablas || {}).forEach(function (n) { if (BOD_TABLAS[n]) bodPoner_(n, q.tablas[n]); });
     props().setProperty(BOD.INV, String(q.n)); bodAnotar_({ inv: q.n });
     return { ok: true };
   } finally { lock.releaseLock(); }
 }
+
+/* Pone cada fila en su sitio: la que ya estaba (por su REGISTRO, en la última columna) se cambia; la nueva se agrega al final */
+var BOD_TABLAS = { Entregas: 1, Novedades: 1, 'Uso diario': 1, Medidas: 1 };
+function bodPoner_(n, filas) {
+  if (!filas || !filas.length) return 0;
+  var h = bodHojaCon_(n), f0 = bodFila_(n), ancho = BOD_HOJAS[n].length, d = bodDatos_(n, 1, ancho), k = {}, nuevas = [], hechas = 0, baja = function (x) { return String(x).trim().toLowerCase(); };
+  if (d) d.getValues().forEach(function (x, i) { var c = x[ancho - 1]; if (c !== '') k[c] = f0 + 1 + i; if (n === 'Medidas' && x[0] !== '') k['@' + baja(x[0]) + '|' + baja(x[1])] = f0 + 1 + i; });
+  filas.slice(0, 1500).forEach(function (f) {
+    f = bodAncho_(f, ancho); if (n !== 'Medidas') f[0] = new Date(f[0]); else f[2] = bodNum_(f[2]);
+    var c = f[ancho - 1], en = k[c] || (n === 'Medidas' ? k['@' + baja(f[0]) + '|' + baja(f[1])] : 0);
+    if (en > 0) { h.getRange(en, 1, 1, ancho).setValues([f]); if (n === 'Medidas') bodSeLee_(h, en, 1); hechas++; }
+    else if (en < 0) nuevas[-en - 1] = f; else { nuevas.push(f); k[c] = -nuevas.length; }
+  });
+  if (nuevas.length) { var u = Math.max(h.getLastRow(), f0) + 1; h.getRange(u, 1, nuevas.length, ancho).setValues(nuevas); if (n === 'Medidas') bodSeLee_(h, u, nuevas.length); }
+  if (n === 'Medidas') CacheService.getScriptCache().remove('bod_config');
+  return hechas + nuevas.length;
+}
+function bodNum_(v) { if (typeof v === 'number') return v; var x = parseFloat(String(v).replace(',', '.')); return isFinite(x) ? x : v; }
+/* «1 caja de Oreo = 12 kilos = 26,5 libras»: es una fórmula, así cambia sola cuando alguien corrige el número */
+function bodSeLee_(h, fila, cuantas) { var r = []; for (var i = 0; i < cuantas; i++) { var f = fila + i; r.push(['=IF(A' + f + '="";"";"1 "&B' + f + '&" de "&A' + f + '&" = "&C' + f + '&" "&D' + f + '&IF(LEFT(D' + f + ';4)="kilo";" = "&ROUND(C' + f + '*220462/100000;1)&" libras";""))']); } h.getRange(fila, 5, cuantas, 1).setFormulas(r); }
 
 /* ───────────── Lugares, personas, productos y ajustes (se editan en la hoja) ───────────── */
 
 function bodConfig_() {
   var c = CacheService.getScriptCache(), g = c.get('bod_config');
   if (g) return JSON.parse(g);
-  function filas(n) { var h = bodHoja_(n), u = h.getLastRow(); return u > 1 ? h.getRange(2, 1, u - 1, BOD_HOJAS[n].length).getDisplayValues().filter(function (f) { return f[0] !== ''; }) : []; }
+  function filas(n) { var d = bodHoja_(n) ? bodDatos_(n, 1, BOD_HOJAS[n].length) : null; return d ? d.getDisplayValues().filter(function (f) { return f[0] !== ''; }) : []; }
   var si = function (v) { return !/^(no|n|0|falso|inactivo)$/i.test(String(v).trim()); };
   var r = {
     lugares: filas('Lugares').filter(function (f) { return si(f[5]); }).map(function (f) { return { id: f[0], n: f[1], tipo: f[2], de: f[3], sin: f[4] }; }),
     personas: filas('Personas').filter(function (f) { return si(f[3]); }).map(function (f) { return { n: f[0], ap: f[1], lugar: f[2] }; }),
     productos: filas('Productos').map(function (f) { return { id: f[0], n: f[1], cat: f[2], u: f[3], e: f[4], sin: f[5], min: f[6], c: f[7], prov: f[8], per: f[9], act: si(f[10]) }; }),
+    /* la tabla de medidas: el número se lee como número, para que «4,536» no se confunda con cuatro mil */
+    medidas: (function () { var d = bodHoja_('Medidas') ? bodDatos_('Medidas', 1, BOD_HOJAS.Medidas.length) : null; return d ? d.getValues().filter(function (f) { return f[0] !== '' && f[1] !== ''; }).map(function (f) { return { p: String(f[0]), m: String(f[1]), t: bodNum_(f[2]), u: String(f[3]), ok: String(f[5]), quien: String(f[6]), id: String(f[7]) }; }) : []; })(),
     ajustes: {}
   };
   filas('Ajustes').forEach(function (f) { r.ajustes[f[0]] = f[1]; });
@@ -256,11 +321,12 @@ function bodConfig_() {
 /* La primera vez, la página llena las pestañas que estén vacías (los productos del catálogo, por ejemplo). Nunca pisa lo escrito. */
 function bodSembrar_(q) {
   var hechas = [];
-  ['Lugares', 'Productos', 'Ajustes'].forEach(function (n) {
+  ['Lugares', 'Productos', 'Ajustes', 'Medidas'].forEach(function (n) {
     var f = q[n]; if (!f || !f.length) return;
-    var h = bodHoja_(n); if (h.getLastRow() > 1) return;
+    var h = bodHojaCon_(n), f0 = bodFila_(n); if (h.getLastRow() > f0) return;
+    if (n === 'Medidas') { bodPoner_(n, f); hechas.push(n); return; }
     f = f.map(function (x) { return bodAncho_(x, BOD_HOJAS[n].length); });
-    h.getRange(2, 1, f.length, f[0].length).setNumberFormat('@').setValues(f);
+    h.getRange(f0 + 1, 1, f.length, f[0].length).setNumberFormat('@').setValues(f);
     hechas.push(n);
   });
   CacheService.getScriptCache().remove('bod_config');
@@ -311,10 +377,10 @@ function bodConta_(q) {
 
 /* Guarda la foto o el PDF en una carpeta privada de Drive y lo anota en «Documentos». */
 function bodDocumento_(q, equipo) {
-  var h = bodHoja_('Documentos'), url = '', u = h.getLastRow();
-  if (q.huella && u > 1) {
-    var huellas = h.getRange(2, 7, u - 1, 1).getValues();
-    for (var i = 0; i < huellas.length; i++) if (huellas[i][0] === q.huella) return { ok: true, repetido: true, fila: i + 2, url: h.getRange(i + 2, 6).getValue() };
+  var h = bodHojaCon_('Documentos'), url = '', d7 = bodDatos_('Documentos', 7), f1 = bodFila_('Documentos') + 1;
+  if (q.huella && d7) {
+    var huellas = d7.getValues();
+    for (var i = 0; i < huellas.length; i++) if (huellas[i][0] === q.huella) return { ok: true, repetido: true, fila: i + f1, url: h.getRange(i + f1, 6).getValue() };
   }
   if (q.revisar) return { ok: true, repetido: false };
   if (q.data) {
@@ -462,36 +528,63 @@ function bodEsquema_(s, cerrar) {
 
 function bodegaPreparar() {
   var p = props(), id = p.getProperty(BOD.LIBRO), ss = id ? SpreadsheetApp.openById(id) : SpreadsheetApp.create('Rex Bodega (PRUEBAS)');
-  p.setProperty(BOD.LIBRO, ss.getId());
+  p.setProperty(BOD.LIBRO, ss.getId()); if (!id) p.setProperty(BOD.FILA, '4');
   ss.setSpreadsheetTimeZone(ZONA);
-  Object.keys(BOD_HOJAS).forEach(function (n) {
-    var h = ss.getSheetByName(n) || ss.insertSheet(n), cab = BOD_HOJAS[n];
-    if (!h.getLastRow()) {
-      h.getRange(1, 1, 1, cab.length).setValues([cab]).setFontWeight('bold').setBackground('#1f7a3d').setFontColor('#ffffff');
-      h.setFrozenRows(1);
-    }
-  });
-  var mv = ss.getSheetByName('Movimientos');
-  mv.getRange('A:A').setNumberFormat('dd/mm/yyyy'); mv.getRange('B:B').setNumberFormat('hh:mm');
+  Object.keys(BOD_HOJAS).forEach(function (n) { if (!ss.getSheetByName(n)) bodVestir_(ss.insertSheet(n), n); });
   ss.getSheetByName('Eventos').hideSheet();
   if (!p.getProperty(BOD.N)) p.setProperty(BOD.N, String(Math.max(0, ss.getSheetByName('Eventos').getLastRow() - 1)));
-  var s1 = ss.getSheetByName('Hoja 1') || ss.getSheetByName('Sheet1');
-  if (s1) { s1.setName('Léeme'); }
-  bodegaLeeme_(ss); bodegaCompletarAjustes();
+  bodegaCompletarAjustes(); bodegaOrdenar();
   Logger.log('Hoja lista: ' + ss.getUrl());
+}
+
+/* Deja la hoja con el mismo orden que el Control Financiero de contabilidad: título, para qué sirve, los nombres de las columnas en la fila 4
+   (naranja lo que se escribe, gris lo que llena Rex), estados con color, y una pestaña INICIO con lo de hoy. No borra ningún dato y se puede repetir. */
+function bodegaOrdenar() {
+  var lock = LockService.getScriptLock(); lock.waitLock(25000);
+  try {
+    var ss = bodLibro_(), p = props(); BOD_FILA_ = 4;
+    Object.keys(BOD_VISTA).forEach(function (n) {
+      var h = ss.getSheetByName(n); if (!h) { h = ss.insertSheet(n); bodVestir_(h, n); return; }
+      /* la hoja vieja tenía los nombres en la primera fila: se le hace sitio arriba */
+      var primera = String(h.getRange(1, 1).getValue()), cab = n === 'Inventario' ? null : BOD_HOJAS[n]; if (primera !== BOD_VISTA[n].t) { h.getRange(1, 1, 1, h.getMaxColumns()).clearFormat(); h.insertRowsBefore(1, 3); h.getRange(1, 1, 3, h.getMaxColumns()).clearFormat(); }
+      if (!cab) { var ancho = Math.max(1, h.getLastColumn()); cab = h.getRange(4, 1, 1, ancho).getValues()[0].map(function (x) { return String(x).toUpperCase(); }).filter(String); if (!cab.length) cab = BOD_HOJAS[n]; }
+      bodVestir_(h, n, cab); if (n === 'Inventario') h.setFrozenColumns(1);
+    });
+    p.setProperty(BOD.FILA, '4'); SpreadsheetApp.flush();
+    bodegaColores_(ss); bodegaInicio_(ss); bodegaCompletarAjustes(true);
+    BOD_ORDEN.forEach(function (n, i) { var h = ss.getSheetByName(n); if (h) { ss.setActiveSheet(h); ss.moveActiveSheet(i + 1); } });
+    ss.setActiveSheet(ss.getSheetByName('INICIO'));
+    CacheService.getScriptCache().removeAll(['bod_config', 'bod_estado']); SpreadsheetApp.flush();
+  } finally { lock.releaseLock(); }
+  Logger.log('Hoja ordenada.');
+}
+/* Colores que avisan, filtros y listas para elegir */
+function bodegaColores_(ss) {
+  var regla = function (h, rango, formula, fondo, letra) { var r = SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied(formula).setRanges([h.getRange(rango)]); if (fondo) r.setBackground(fondo); if (letra) r.setFontColor(letra); return r.build(); };
+  var e = ss.getSheetByName('Entregas'); e.setConditionalFormatRules([
+    regla(e, 'I5:I', '=REGEXMATCH($I5&"";"Anulado|Corregido")', '#EFEFEF', '#777777'), regla(e, 'I5:I', '=REGEXMATCH($I5&"";"Nadie|No se aceptó|falta decidir|se perdió")', '#F8CBAD', '#9C0006'), regla(e, 'I5:I', '=REGEXMATCH($I5&"";"En camino|sigue en camino")', '#FFF2CC'), regla(e, 'I5:I', '=REGEXMATCH($I5&"";"Faltó|novedad|de más")', '#FCE4D6'), regla(e, 'I5:I', '=REGEXMATCH($I5&"";"Completo|Recibido|contó")', '#D9EAD3'),
+    regla(e, 'G5:G', '=AND($A5<>"";$G5="";NOT(REGEXMATCH($I5&"";"Anulado|Corregido")))', '#FFC7CE'), regla(e, 'H5:H', '=AND($A5<>"";$H5="";NOT(REGEXMATCH($I5&"";"En camino|Anulado|Corregido")))', '#FFC7CE')]);
+  var m = ss.getSheetByName('Movimientos'); m.setConditionalFormatRules([regla(m, 'A5:R', '=$P5<>""', '#EFEFEF', '#777777'), regla(m, 'K5:K', '=AND($A5<>"";$K5="")', '#FFC7CE')]);
+  var x = ss.getSheetByName('Medidas'); x.setConditionalFormatRules([regla(x, 'F5:F', '=AND($A5<>"";$F5<>"SÍ")', '#FFF4C2')]);
+  x.getRange('F5:F').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['SÍ', 'POR CONFIRMAR'], true).setAllowInvalid(true).build());
+  x.getRange('D5:D').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['kilos', 'libras', 'litros', 'unidades', 'fundas', 'cajas', 'paquetes', 'latas'], true).setAllowInvalid(true).build());
+  var i = ss.getSheetByName('Inventario'); i.setConditionalFormatRules([regla(i, 'A5:Z', '=AND($A5<>"";INDEX($A5:$Z5;1;IFERROR(MATCH("BAJO EL MÍNIMO";$A$4:$Z$4;0);26))<>"")', '#FCE4D6')]);
+  Object.keys(BOD_VISTA).forEach(function (n) { var h = ss.getSheetByName(n); if (!BOD_VISTA[n].filtro || h.getFilter()) return; h.getRange(4, 1, h.getMaxRows() - 3, BOD_HOJAS[n].length).createFilter(); });
 }
 
 /* Agrega en «Ajustes» los que falten, sin tocar los que ya están */
 function bodegaCompletarAjustes() {
-  var h = bodHoja_('Ajustes'), u = h.getLastRow(); if (u < 2) return; /* recién creada: la página pone los primeros */
-  var ya = h.getRange(2, 1, u - 1, 1).getValues().map(function (f) { return String(f[0]); }), faltan = [
+  var h = bodHoja_('Ajustes'), d = bodDatos_('Ajustes'); if (!d) return; /* recién creada: la página pone los primeros */
+  var ya = d.getValues().map(function (f) { return String(f[0]); }), faltan = [
+    ['recordatorio_minutos', '60', 'Cada cuántos minutos Rex recuerda en voz alta lo que ya no hay o se está acabando. 0 = nunca.'],
+    ['recordatorio_horas', '8 a 21', 'Entre qué horas lo recuerda.'],
     ['modelo_orquestador', 'gratis', 'Con qué piensa el orquestador de la Oficina: gratis (Gemini), haiku, sonnet u opus (Claude, se paga).'],
     ['modelo_bodega', 'gratis', 'Con qué piensa el agente de bodega de la Oficina.'],
     ['modelo_contabilidad', 'gratis', 'Con qué piensa el agente de contabilidad.'],
     ['modelo_pagina', 'gratis', 'Con qué piensa el agente de la página web.'],
     ['tope_claude_mes', '5', 'Dólares al mes que se pueden gastar en Claude. Al llegar al tope, los agentes siguen con Gemini.']
   ].filter(function (f) { return ya.indexOf(f[0]) < 0; });
-  if (faltan.length) h.getRange(u + 1, 1, faltan.length, 3).setNumberFormat('@').setValues(faltan);
+  if (faltan.length) h.getRange(h.getLastRow() + 1, 1, faltan.length, 3).setNumberFormat('@').setValues(faltan);
   CacheService.getScriptCache().remove('bod_config'); Logger.log('Ajustes agregados: ' + faltan.length);
 }
 /* ¿Se lee bien el Control Financiero? Muestra cuántas filas encontró y hasta qué día llegan, nunca las cifras. */
@@ -500,36 +593,40 @@ function bodegaProbarContabilidad() {
   Logger.log(JSON.stringify({ ventas: r.ventas.length, ventasHasta: ult(r.ventas, 0), gastos: r.gastos.length, gastosHasta: ult(r.gastos, 1), cierres: r.cierres.length, cierresHasta: ult(r.cierres, 0), catalogo: r.catalogo.length, categorias: r.categorias.length, saldos: r.saldos.length, desde: r.saldosDesde, sinInicio: r.sinInicio, kb: Math.round(JSON.stringify(r).length / 1024), ms: Date.now() - t }));
 }
 
-/* Empezar de cero: borra todos los registros (Movimientos, Inventario, Gastos, Cierres, Documentos y Eventos). Lugares, Personas, Productos y Ajustes se quedan.
+/* Empezar de cero: borra todos los registros (Movimientos, Inventario, Entregas, Novedades, Uso diario, Gastos, Cierres, Documentos y Eventos). Lugares, Personas, Productos, Medidas y Ajustes se quedan.
    Se ejecuta a mano desde el editor. Los equipos conectados se vacían solos en menos de un minuto. */
 function bodegaVaciar() {
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
-    ['Movimientos', 'Inventario', 'Gastos', 'Cierres', 'Documentos', 'Eventos'].forEach(function (n) { var h = bodHoja_(n); if (!h) return; var u = h.getLastRow(); if (n === 'Inventario') { h.clearContents(); h.getRange(1, 1).setValue('Producto'); } else if (u > 1) h.getRange(2, 1, u - 1, h.getLastColumn()).clearContent(); });
+    ['Movimientos', 'Inventario', 'Entregas', 'Novedades', 'Uso diario', 'Gastos', 'Cierres', 'Documentos', 'Eventos'].forEach(function (n) { var h = bodHoja_(n), f0 = bodFila_(n), u = h ? h.getLastRow() : 0; if (u > f0) h.getRange(f0 + 1, 1, u - f0, h.getLastColumn()).clearContent(); });
     var p = props(); p.setProperty(BOD.N, '0'); p.deleteProperty(BOD.INV); p.setProperty(BOD.EPOCA, String(Date.now())); CacheService.getScriptCache().remove('bod_estado'); SpreadsheetApp.flush();
   } finally { lock.releaseLock(); }
-  Logger.log('Hoja vacía. Lugares, Personas, Productos y Ajustes siguen igual.');
+  Logger.log('Hoja vacía. Lugares, Personas, Productos, Medidas y Ajustes siguen igual.');
 }
-/* Vuelve a poner la lista de productos que trae la página (borra lo editado en «Productos»). */
-function bodegaRenovarProductos() { var h = bodHoja_('Productos'), u = h.getLastRow(); if (u > 1) h.getRange(2, 1, u - 1, h.getLastColumn()).clearContent(); CacheService.getScriptCache().remove('bod_config'); Logger.log('Listo: la próxima vez que se abra la página se llenan otra vez.'); }
+/* Vuelve a poner la lista de productos y medidas que trae la página (borra lo editado en «Productos» y «Medidas»). */
+function bodegaRenovarProductos() { ['Productos', 'Medidas'].forEach(function (n) { var h = bodHoja_(n), f0 = bodFila_(n), u = h ? h.getLastRow() : 0; if (u > f0) h.getRange(f0 + 1, 1, u - f0, h.getLastColumn()).clearContent(); }); CacheService.getScriptCache().remove('bod_config'); Logger.log('Listo: la próxima vez que se abra la página se llenan otra vez.'); }
 
-function bodegaLeeme_(ss) {
-  var h = ss.getSheetByName('Léeme') || ss.insertSheet('Léeme', 0);
-  h.clear();
-  var t = [
-    ['Rex · Bodega, Producción y Locales (PRUEBAS)'],
-    ['Aquí queda todo lo que Rex registra por voz, por WhatsApp o con fotos. Es un entorno de pruebas: no toca el Control Financiero ni la página de la marca.'],
-    [''],
-    ['Inventario: lo que hay en cada lugar, al día. Lo escribe Rex; no se llena a mano.'],
-    ['Movimientos: todo lo que entró, salió, se preparó, se dañó o se contó, con hora, responsable y cómo llegó.'],
-    ['Gastos y Cierres: lo que se anota con Rex. El Control Financiero solo se lee: aquí se prueba antes de pasarlo.'],
-    ['Lugares, Personas, Productos y Ajustes: esto sí se edita aquí. Rex lo lee en menos de un minuto.'],
-    ['Documentos: las facturas, fotos y chats de WhatsApp que ya se leyeron.'],
-    ['Conexión: el enlace para conectar una computadora o un celular. Es privado: quien lo tenga puede registrar.']
-  ];
-  h.getRange(1, 1, t.length, 1).setValues(t).setWrap(true).setVerticalAlignment('middle');
-  h.setColumnWidth(1, 760); h.getRange(1, 1).setFontSize(16).setFontWeight('bold');
-  ss.setActiveSheet(h); ss.moveActiveSheet(1);
+/* La primera pestaña, como en el Control Financiero: a la izquierda lo de hoy, a la derecha cómo se usa */
+function bodegaInicio_(ss) {
+  var h = ss.getSheetByName('INICIO'), viejo = ss.getSheetByName('Léeme'); if (!h) { if (viejo) { h = viejo; h.setName('INICIO'); } else h = ss.insertSheet('INICIO', 0); }
+  h.clear(); h.setTabColor('#B5254A'); h.setHiddenGridlines(true);
+  var A = function (r) { return h.getRange(r).setFontFamily('Arial').setFontSize(10); };
+  A('A1:E60').setVerticalAlignment('middle');
+  A('A1').setValue('INVENTARIO Y ENTREGAS · FRUTI REEX').setFontSize(16).setFontWeight('bold').setFontColor('#B5254A');
+  A('A2').setValue('Hoja de pruebas de Rex Bodega. Todo lo que se registra por voz, por WhatsApp, con fotos o en pantalla llega solo a estas pestañas. No toca el Control Financiero.').setFontSize(9).setFontColor('#555555');
+  var hoy = function (n) { return '=COUNTIFS(' + n + '!A5:A;">="&TODAY();' + n + '!A5:A;"<"&TODAY()+1)'; };
+  var f = [['Fecha de hoy', '=TODAY()'], ['Registros de hoy', hoy('Movimientos')], ['Entregas de hoy', hoy('Entregas')], ['Entregas en camino, sin confirmar', '=COUNTIF(Entregas!I5:I;"En camino")'], ['Entregas que nadie confirmó', '=COUNTIF(Entregas!I5:I;"Nadie lo confirmó")'],
+    ['Entregas sin decir quién la envió', '=COUNTIFS(Entregas!L5:L;"?*";Entregas!G5:G;"";Entregas!I5:I;"<>Anulado*";Entregas!I5:I;"<>Corregido*")'], ['Faltantes por decidir', '=COUNTIF(Entregas!I5:I;"*falta decidir*")'], ['Novedades de hoy', hoy('Novedades')], ['Productos bajo el mínimo', '=IFERROR(COUNTIF(INDEX(Inventario!A5:Z;0;MATCH("BAJO EL MÍNIMO";Inventario!A4:Z4;0));"?*");0)'], ['Medidas por confirmar', '=COUNTIF(Medidas!F5:F;"POR CONFIRMAR")'], ['Registros sin responsable', '=COUNTIFS(Movimientos!Q5:Q;"?*";Movimientos!K5:K;"";Movimientos!P5:P;"")'], ['Gastos anotados con Rex este mes', '=SUMIFS(Gastos!I5:I;Gastos!A5:A;">"&EOMONTH(TODAY();-1);Gastos!P5:P;"")']];
+  var tit = function (r, t) { A(r).setBackground('#B5254A').setFontColor('#ffffff').setFontWeight('bold').setFontSize(11); h.getRange(r).getCell(1, 1).setValue(t); };
+  tit('B4:C4', '¿CÓMO ESTÁ TODO HOY?'); h.getRange(5, 2, f.length, 1).setValues(f.map(function (x) { return [x[0]]; })); h.getRange(5, 3, f.length, 1).setFormulas(f.map(function (x) { return [x[1]]; })).setFontWeight('bold').setHorizontalAlignment('right').setNumberFormat('0'); h.getRange('C5').setNumberFormat('dd/mm/yyyy'); h.getRange(4 + f.length, 3).setNumberFormat('$#,##0.00');
+  h.getRange(5, 2, f.length, 2).setBorder(null, null, true, null, null, true, '#E3E3E3', SpreadsheetApp.BorderStyle.SOLID);
+  h.setConditionalFormatRules([SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=AND(ROW()>=8;ROW()<=15;ROW()<>12;$C5>0)').setBackground('#FFF2CC').setRanges([h.getRange('B5:C16')]).build()]);
+  tit('E4', 'CÓMO SE USA');
+  var t = ['CADA DÍA', '1. Se le habla a Rex: «saqué dos baldes de frutilla para producción». Rex anota el movimiento y pregunta quién lo envía.', '2. Al llegar, se confirma: «ya llegaron». Rex dice quién lo envió y pregunta quién lo recibe. Queda en Entregas.', '3. Si llegó mal, se cuenta como pasó: «llegaron, pero la frutilla está pequeña». Queda en Novedades y Rex avisa a las otras áreas.', '4. Lo que entra de un proveedor también lleva los dos nombres: quién lo entrega y quién lo recibe.',
+    'QUÉ HAY EN CADA PESTAÑA', '• Inventario: cuánto hay de cada producto en cada lugar.', '• Entregas: la constancia. Filtra por persona, día o lugar con las flechas de la fila 4.', '• Movimientos: todo, producto por producto. Lo corregido o borrado queda marcado con el nombre de quien lo hizo.', '• Novedades: lo que llegó con problemas o se dañó, y en qué quedó.', '• Uso diario: cuánto se usó de cada producto cada día, en su empaque y en su unidad.', '• Gastos y Cierres: lo que se anota con Rex, con las mismas columnas de contabilidad.',
+    'LO QUE SÍ SE ESCRIBE AQUÍ', '• Medidas: cuánto trae cada caja, funda o balde. Lo amarillo está por confirmar.', '• Productos (mínimos y otros nombres), Personas (apodos), Lugares y Ajustes. Rex los lee en menos de un minuto.', 'COLORES', 'Encabezado NARANJA = escribes tú · GRIS = lo llena Rex, no tocar. En los estados: verde = completo, amarillo = pendiente, rojo = falta algo.'];
+  h.getRange(5, 5, t.length, 1).setValues(t.map(function (x) { return [x]; })).setWrap(true); t.forEach(function (x, i) { if (x === x.toUpperCase() && x.length < 40) h.getRange(5 + i, 5).setFontWeight('bold').setFontColor('#B5254A'); });
+  [24, 270, 110, 24, 720].forEach(function (w, i) { h.setColumnWidth(i + 1, w); }); if (viejo && viejo !== h && viejo.getSheetId() !== h.getSheetId()) ss.deleteSheet(viejo);
 }
 
 /* Después de publicar: se le pasa la dirección de la implementación y deja el enlace de conexión en la pestaña «Conexión». */
@@ -538,7 +635,7 @@ function bodegaConectar_(direccion, nombre, rol) {
   m[k] = rol ? { n: nombre || 'Equipo', rol: rol } : nombre || 'Equipo'; p.setProperty(BOD.EQUIPOS, JSON.stringify(m)); CacheService.getScriptCache().remove('bod_equipos');
   var ss = bodLibro_(), h = ss.getSheetByName('Conexión') || ss.insertSheet('Conexión', 1);
   if (!h.getLastRow()) {
-    h.getRange(1, 1, 1, 3).setValues([['Equipo', 'Enlace de conexión (privado)', 'Creado']]).setFontWeight('bold').setBackground('#1f7a3d').setFontColor('#ffffff');
+    h.getRange(1, 1, 1, 3).setValues([['Equipo', 'Enlace de conexión (privado)', 'Creado']]).setFontWeight('bold').setBackground('#5B5B6B').setFontColor('#ffffff');
     h.setColumnWidth(1, 180); h.setColumnWidth(2, 620); h.setColumnWidth(3, 140); h.setFrozenRows(1);
   }
   var datos = Utilities.base64EncodeWebSafe(JSON.stringify({ u: direccion, k: k })).replace(/=+$/, '');

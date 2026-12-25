@@ -7,6 +7,12 @@ Versión nueva de Rex. No reemplaza a la página publicada (`index.html`, V8): v
 - **WhatsApp exportado**: orquestador → microagentes → auditor. Transcribe las notas de voz, lee las fotos y deja una lista por aprobar.
 - **Lo que hay en cada lugar, al momento**: una pestaña por lugar con todos sus productos (también los que nadie ha contado), en sus dos medidas, con el mínimo, lo que viene en camino y lo último que pasó. Lo que registra un equipo se ve en los otros en unos 5 segundos.
 - **Mapa 3D** de los lugares, conectado al mismo inventario (viene de V8).
+- **Constancia de cada entrega**: en cada envío queda quién lo envía y quién lo recibe, y en cada compra quién la entregó y quién la recibió. Si falta uno de los dos, Rex lo pregunta. La pestaña «Entregas» las junta todas.
+- **«?» en la pestaña del lugar** cuando ahí falta algo: confirmar una llegada, mandar un pedido, un producto agotado o bajo su mínimo, un registro sin nombre, una entrega que llegó incompleta. Debajo del nombre del lugar dice qué es.
+- **Recordatorios**: «Oye, no olvides: ya no hay leche en polvo». Al llegar a un lugar y luego cada hora, de 8 a 21 (se cambia en la pestaña Ajustes de la hoja: `recordatorio_minutos` y `recordatorio_horas`). «Ya lo sé» lo calla por ese día.
+- **Novedades para todos**: si algo llega mal, incompleto o no se acepta, los otros lugares lo oyen y queda escrito.
+- **Medidas**: la tabla de cuánto trae cada empaque de cada producto. Con ella «una funda de Oreo», «una caja» y «cinco kilos» van a la misma cuenta. Se aprende hablando («la caja de Oreo trae doce fundas»), en la pestaña «Medidas» de la página o en la de la hoja.
+- **Bodega y contabilidad se ponen de acuerdo**: los dos agentes leen las mismas reglas (`agentes/acuerdo.md`) y comparan cada compra. En la Oficina se ve qué dice cada uno y qué falta.
 - **Responsable en cada registro**: se pregunta siempre y nunca pasa de un registro al siguiente. Las consultas no lo piden.
 - **Cada cambio con su autor**: corregir, completar o borrar un registro pregunta «¿Quién hace el cambio?», por voz y en la pantalla (botón «Corregir»). Queda quién, a qué hora y qué decía antes; lo borrado se ve tachado con quien lo borró. «¿Quién cambió eso?» lo contesta Rex.
 - **Pedidos por persona**: «Marcela solicita 2 cajas de leche para el local». Se despachan con el nombre («listo, envíale eso a Marcela»), aunque ella haya pedido varias cosas, y pueden ir con una observación («van con la frutilla pequeña») que se le cuenta a quien los recibe.
@@ -54,6 +60,9 @@ node tests/pagina.test.mjs index.html
 
 ## Empezar de cero o cambiar el enlace
 En el editor de Apps Script: `bodegaVaciar` borra los registros (deja lugares, personas, productos y ajustes) y `bodegaCambiarEnlace` anula los enlaces anteriores y crea uno nuevo en la pestaña «Conexión».
+
+## La hoja
+`bodegaOrdenar` (en el mismo editor) le pone a la hoja el formato de «Control Financiero»: título, explicación y encabezados en las cuatro primeras filas, naranja lo que se escribe a mano y gris lo que llena Rex, y una pestaña INICIO con el resumen. Se puede repetir sin perder datos. Pestañas: Movimientos, Entregas, Novedades, Uso diario, Inventario, Gastos, Cierres, Productos, Medidas, Personas, Lugares y Ajustes.
 
 ## Enlaces: personal y dueños
 En el editor de Apps Script, `bodegaEnlaceDuenos` crea el enlace de los dueños y lo deja en la pestaña «Conexión» de la hoja privada. Ese enlace abre la Oficina con ventas, gastos y caja: no se comparte con el personal.

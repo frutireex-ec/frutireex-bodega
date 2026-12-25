@@ -24,9 +24,9 @@ export function vivos(evs) {
   return vivo;
 }
 
-/* Lo que se agregó después a un registro: { id → { resp, obs, pago, caja } } */
+/* Lo que se agregó después a un registro: { id → { resp, obs, pago, caja, prov (quién lo vendió o lo trajo), entrega (quién lo entregó en la mano) } } */
 export function completados(evs, vivo) {
-  const m = new Map(); evs.filter(e => e.tipo === "dato" && vivo(e.id) && e.ref).sort((a, b) => a.t - b.t).forEach(e => { const d = m.get(e.ref) || {}; ["resp", "pago", "caja"].forEach(k => { if (e[k]) d[k] = e[k]; }); if (e.obs) d.obs = d.obs ? d.obs + ". " + e.obs : e.obs; m.set(e.ref, d); }); return m;
+  const m = new Map(); evs.filter(e => e.tipo === "dato" && vivo(e.id) && e.ref).sort((a, b) => a.t - b.t).forEach(e => { const d = m.get(e.ref) || {}; ["resp", "pago", "caja", "prov", "entrega", "recibe"].forEach(k => { if (e[k]) d[k] = e[k]; }); if (e.obs) d.obs = d.obs ? d.obs + ". " + e.obs : e.obs; m.set(e.ref, d); }); return m;
 }
 
 /* cfg = { lugares, productos, autoHoras }   →   estado calculado hasta «ahora» */
@@ -39,14 +39,16 @@ export function calcular(eventos, cfg, ahora = Date.now()) {
   lug.forEach(l => { st.stock[l] = {}; st.conteos[l] = {}; st.visto[l] = {}; });
   cfg.productos.forEach(p => { st.prods[p.id] = p; });
   /* productos creados o corregidos por voz: valen desde siempre (así una nota vieja también los reconoce) */
-  evs.filter(e => e.tipo === "producto" && vivo(e.id) && e.prod).sort((a, b) => a.t - b.t).forEach(e => { st.prods[e.prod.id] = Object.assign({}, st.prods[e.prod.id] || {}, e.prod); });
+  evs.filter(e => e.tipo === "producto" && vivo(e.id) && e.prod).sort((a, b) => a.t - b.t).forEach(e => {
+    const b = st.prods[e.prod.id]; let p = e.prod; /* si la tabla «Medidas» de la hoja es más nueva que lo que aprendió Rex, manda la hoja */
+    if (p.e && b && b.medidas && cfg.leido) { const hace = cfg.leido - (e.creado || e.t); if (hace > 90000) p = Object.assign({}, p, { e: b.e.concat(hace < 86400000 ? p.e.filter(x => !b.e.some(y => y[0] === x[0])) : []) }); } st.prods[p.id] = Object.assign({}, b || {}, p); });
 
   /* lo que se completó después (quién fue, una observación, con qué se pagó) se pega al registro original */
   const datos = completados(evs, vivo);
   const conLlegada = new Set(evs.filter(e => e.tipo === "recepcion" && vivo(e.id)).map(e => e.ref));
   const cola = evs.filter(e => vivo(e.id) && e.tipo !== "anula" && e.tipo !== "dato").map(e => datos.has(e.id) ? Object.assign({}, e, datos.get(e.id), { obs: [e.obs, datos.get(e.id).obs].filter(Boolean).join(". ") || undefined }) : e);
   /* Un envío que nadie confirmó en «autoHoras» se da por recibido completo, a esa hora, y queda marcado. */
-  if (autoMs > 0) evs.forEach(e => { if (e.tipo === "envio" && vivo(e.id) && !e.directo && !conLlegada.has(e.id) && e.t + autoMs <= ahora) cola.push({ id: "auto_" + e.id, tipo: "recepcion", ref: e.id, t: e.t + autoMs, auto: true }); });
+  if (autoMs > 0) evs.forEach(e => { if (e.tipo === "envio" && vivo(e.id) && !e.directo && !conLlegada.has(e.id) && e.t + autoMs <= ahora) cola.push(Object.assign({ id: "auto_" + e.id, tipo: "recepcion", ref: e.id, t: e.t + autoMs, auto: true }, (d => d ? { resp: d.resp, obs: d.obs } : {})(datos.get("auto_" + e.id)))); }); /* si después dicen quién lo recibió, el nombre se le pone igual */
   const orden = { envio: 0, entrada: 0, preparacion: 1, recepcion: 2, conteo: 3 };
   cola.sort((a, b) => a.t - b.t || (orden[a.tipo] ?? 1) - (orden[b.tipo] ?? 1) || (a.n || 1e9) - (b.n || 1e9) || (a.id < b.id ? -1 : 1));
 
