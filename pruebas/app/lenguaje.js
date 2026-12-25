@@ -63,6 +63,7 @@ export function num(n, dec) {
 }
 export function dinero(n) { const s = Math.abs(+n || 0).toFixed(2).split("."); return (n < -0.004 ? "−" : "") + "$" + s[0].replace(/\B(?=(\d{3})+(?!\d))/g, ".") + "," + s[1]; }
 export function plural(w, n) {
+  if (w === "galon") w = "galón";
   if (Math.abs(n) <= 1 && n !== 0) return w;
   return w.split(" ").map((x, i) => i ? x : (/[aeiouáéó]$/i.test(x) ? x + "s" : /z$/.test(x) ? x.slice(0, -1) + "ces" : /s$/.test(x) ? x : x.replace(/ón$/, "on") + "es")).join(" ");
 }
@@ -118,10 +119,12 @@ export function medir(p, n, medida, cuantoTrae) {
 
 const U_TXT = { kg: "kg", L: "L", u: "u" };
 /* 22,7 kg · 350 g · 1.200 unidades */
+/* lo que se cuenta de uno en uno y tiene su propia palabra: «3 galones» de cloro, «2 rollos» de masking */
+const suUno = p => p.u === "u" && !/s$/.test(norm(p.f || p.n || "").split(" ")[0]) ? ((p.e || []).find(e => e[1] === 1 && norm(e[0]) !== "unidad") || [])[0] || "" : "";
 export function base(p, q) {
   const a = Math.abs(q), sg = q < -0.0005 ? "−" : "";
   if (p.u !== "u" && a > 0.0005 && a < 0.1) return sg + Math.round(a * 1000) + (p.u === "kg" ? " g" : " ml");
-  return sg + num(a) + " " + (p.u === "u" ? (Math.abs(a - 1) < 1e-9 ? "unidad" : "unidades") : U_TXT[p.u]);
+  return sg + num(a) + " " + (p.u === "u" ? (suUno(p) ? plural(suUno(p), a) : Math.abs(a - 1) < 1e-9 ? "unidad" : "unidades") : U_TXT[p.u]);
 }
 /* Lo mismo contado en empaques: «5 baldes», «1 caja y 3 unidades» (o "" si no hay un empaque que sirva) */
 export function enEmpaques(p, q) {
@@ -254,7 +257,7 @@ export function hablado(t) {
     if (fecha) return todo; const n = +ent.replace(/\./g, ""), d = dec ? +("0." + dec) : 0, v = n + d, m = neg ? "menos " : ""; resto = resto || "";
     if (u) { const [s, p] = UN[u]; if (!d) return m + (n === 1 ? "un " + s : enLetras(n) + " " + p) + resto; const f = d === 0.5 ? "medio" : d === 0.25 ? "cuarto" : ""; if (f && n === 0) return m + (f === "medio" ? "medio " + s : "un cuarto de " + s) + resto; if (f) return m + (n === 1 ? "un " + s : enLetras(n) + " " + p) + " y " + (f === "medio" ? "medio" : "un cuarto") + resto; if (u === "kg" || u === "L") { const x = Math.round(d * 1000), y = enLetras(x) + (u === "kg" ? " gramo" : " mililitro") + (x === 1 ? "" : "s"); return m + (n === 0 ? y : (n === 1 ? "un " + s : enLetras(n) + " " + p) + " y " + y) + resto; } return m + enLetras(n) + " coma " + (dec[0] === "0" ? "cero " + enLetras(+dec) : enLetras(+dec)) + " " + p + resto; }
     const fem = !!sig && FEM.test(sig), w = sig ? resto : ""; if (d === 0.5 && sig) return m + (n === 0 ? (fem ? "media" : "medio") + w.replace(/s$/, "") : n === 1 ? (fem ? "una" : "un") + w.replace(/s$/, "") + " y " + (fem ? "media" : "medio") : enLetras(n, fem) + w + " y " + (fem ? "media" : "medio")); if (d) return m + enLetras(n) + " coma " + (dec[0] === "0" ? "cero " + enLetras(+dec) : enLetras(+dec)) + resto;
-    return m + (v === 1 && sig ? (fem ? "una" : /^(al|de)$/.test(sig) ? "uno" : "un") : (sig && !fem ? enLetras(n).replace(/veintiuno$/, "veintiún").replace(/uno$/, "un") : enLetras(n, fem))) + resto;
+    return m + (v === 1 && sig ? (fem ? "una" : /^(al|de|más|menos|o|y|a)$/.test(sig) ? "uno" : "un") : (sig && !fem ? enLetras(n).replace(/veintiuno$/, "veintiún").replace(/uno$/, "un") : enLetras(n, fem))) + resto;
   });
 }
 /* Cantidades dichas con su medida: «doce baldes» → [12, "balde"]. Sirve para comprobar que Rex dijo lo mismo que quedó guardado. */
@@ -297,10 +300,12 @@ const N1 = "(?:\\d[\\d.,/]*|mil|medi[oa]|cuarto|docenas?|par|" + Object.keys(Obj
 const mas = c => !c ? 0 : /^medi/.test(c) ? 0.5 : /tres/.test(c) ? 0.75 : 0.25, partes = t => norm(String(t).replace(/½/g, " y medio ").replace(/¼/g, " y cuarto ").replace(/[\n:]+/g, " , ").replace(/([.;!?¡¿]+)(?=\s|$)/g, " PUNTO ").replace(/,(?=\s|$)/g, " COMA ").replace(/(\d)\s*(?=[a-záéíóúñ])/gi, "$1 ")).split(" ").filter(Boolean).map(x => x === "punto" ? "." : x === "coma" ? "," : x);
 export function dichos(texto, formas) {
   const fs = [...new Set(formas.map(f => tokens(f).filter(w => !VACIAS.has(w)).join(" ")).filter(Boolean))].sort((a, b) => b.length - a.length), voc = [...new Set(fs.flatMap(f => f.split(" ")))].filter(w => w.length >= 5), out = [];
+  /* «ocho latas de leche condensada» no habla de «leche»: los nombres más largos de otros productos se tapan (formas.otras) */
+  const tapa = [...new Set(formas.otras || [])].filter(g => !fs.includes(g) && fs.some(f => g.length > f.length && (" " + g + " ").includes(" " + f + " "))).sort((a, b) => b.length - a.length).map(g => new RegExp(" " + g.split(" ").map(x => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("(?: (?:de|en|la|el|con))* ") + "(?= )", "g"));
   const w = partes(texto).map(x => { if (x === "." || x === "," || x in UNI || x in DEC || x in CEN) return x; /* «tres» no es plural */ const y = singular(x), c = sinDim(y), k = c === "bote" ? "" : IGUAL[c] || c; /* «boté 5 guineos» es botar, no un frasco */ if (MEDIDAS.has(k) && !voc.includes(y)) return k; if (y.length >= 5 && !voc.includes(y)) { const v = voc.find(z => distancia(z, y, 1) <= 1); if (v) return v; const q = y.match(/^(.{2,}?)(?:ec|c)?it([oa])$/); if (q) { const u = fs.flatMap(f => f.split(" ")).find(z => z === q[1] + q[2] || z === q[1] + "e" || z === q[1] + "a" || z === q[1] + "o"); if (u) return u; } } return y; });
-  const MD = "(?:" + [...MEDIDAS].sort((a, b) => b.length - a.length).join("|") + ")", oraciones = w.join(" ").split(" . "), pon = (n, m, como, crudo) => { if (n != null && isFinite(n)) out.push({ n: r3(n), m: m || "", como }); if (/^\d{1,3}\.\d{3}$/.test(crudo || "")) out.push({ n: r3(+crudo), m: m || "", como }); }, sigue = (t, x, n, k) => { const b = t.slice(0, x.index); return new RegExp(`(?: |^)${N1}(?: y)?${n ? "" : "(?: de)?"}$`).test(b) || (k && /^(medi|un cuarto|cuarto|tres cuartos)/.test(n || "") && new RegExp(` (?:${[...MEDIDAS].join("|")}) y$`).test(b)); }; /* ¿el número empezó antes? */
+  const MD = "(?:" + [...MEDIDAS].sort((a, b) => b.length - a.length).join("|") + ")", oraciones = w.join(" ").split(" . "), pon = (n, m, como, crudo) => { if (n != null && isFinite(n)) out.push(Object.assign({ n: r3(n), m: m || "", como }, como === "medida" && !crudo && n === 1 ? { sup: true } : {})); /* sup: «la olla de chocolate», nadie dijo «una» */ if (/^\d{1,3}\.\d{3}$/.test(crudo || "")) out.push({ n: r3(+crudo), m: m || "", como }); }, sigue = (t, x, n, k) => { const b = t.slice(0, x.index); return new RegExp(`(?: |^)${N1}(?: y)?${n ? "" : "(?: de)?"}$`).test(b) || (k && /^(medi|un cuarto|cuarto|tres cuartos)/.test(n || "") && new RegExp(` (?:${[...MEDIDAS].join("|")}) y$`).test(b)); }; /* ¿el número empezó antes? */
   for (const o of oraciones) for (const f of fs) {
-    const t = " " + o + " ", P = "(?<p>" + f.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, " (?:de )?(?:la |el )?") + ")", ART = "(?: la| el| los| las)?", VERBO = "(?: ,)?(?: (?:es|son|eran?|hay|queda|quedan|sobro|sobraron|tengo|van|,))*", ya = new Set(), fin = x => x.index + x[0].lastIndexOf(x.groups.p) + x.groups.p.length;
+    const t = tapa.reduce((s, re) => s.replace(re, " otracosa"), " " + o + " "), P = "(?<p>" + f.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, " (?:de )?(?:la |el )?") + ")", ART = "(?: la| el| los| las)?", VERBO = "(?: ,)?(?: (?:es|son|eran?|hay|queda|quedan|sobro|sobraron|tengo|van|,))*", ya = new Set(), fin = x => x.index + x[0].lastIndexOf(x.groups.p) + x.groups.p.length;
     const todo = (re, g) => { let x; const R = new RegExp(re, "g"); while ((x = R.exec(t))) { g(x, x.groups); R.lastIndex = x.index + 1; } };
     /* 2 kilos y medio (grandes) de fresa · 1 caja durazno · kilo y medio de crema · la olla de chocolate */
     todo(` (?:(?<n>${NN})(?: de)? )?(?<m>${MD})${COLA}(?: [a-z]+)? de${ART} ${P} | (?<n2>${NN}) (?<m2>${MD}) ${P.replace("?<p>", "?<p2>")} `, (x, g) => { if (g.p2) { x.groups.p = g.p2; g.p = g.p2; g.n = g.n2; g.m = g.m2; } if (sigue(t, x, g.n)) return; ya.add(fin(x)); pon((g.n ? numero(g.n) : 1) + mas(g.c), g.m, "medida", g.n); });

@@ -83,7 +83,7 @@ export function calcular(eventos, cfg, ahora = Date.now()) {
           if (e.falta === "vuelve") faltan.forEach(f => mas(tr.de, f.p, f.q));
           else if (e.falta === "espera") trans.set(e.ref, Object.assign({}, tr, { queda: new Map(faltan.map(f => [f.p, f.q])), resto: true }));
           else if (e.falta === "perdido") faltan.forEach(f => st.salidas.push({ t: e.t, l: tr.de, p: f.p, q: f.q, por: "perdido", ref: e.id }));
-          else difs.set(e.id, { id: e.id, t: e.t, de: tr.de, a: tr.a, items: faltan, envio: e.ref });
+          else difs.set(e.id, { id: e.id, t: e.t, de: tr.de, a: tr.a, items: faltan, envio: e.ref, salio: tr.items });
         }
       }
     }
@@ -122,7 +122,9 @@ export function calcular(eventos, cfg, ahora = Date.now()) {
   const dicho = x => plano(x.queda).map(q => { const o = (x.items || []).filter(i => i.p === q.p); return o.length === 1 && o[0].e && o[0].n != null && Math.abs(o[0].q - q.q) < 0.001 ? Object.assign({}, q, { n: o[0].n, e: o[0].e }) : q; });
   st.transito = [...trans.values()].map(t => Object.assign({}, t, { queda: dicho(t) }));
   st.pedidos = [...peds.values()].filter(p => !p.fin && p.queda.size).map(p => Object.assign({}, p, { queda: dicho(p) }));
-  st.diferencias = [...difs.values()];
+  /* lo que faltó se dice en el empaque en que salió: «falta una caja», «faltan nueve libras» */
+  const enLoQueSalio = (f, its) => { const o = (its || []).filter(i => i.p === f.p); if (o.length !== 1 || !o[0].e || !(o[0].n > 0) || !(o[0].q > 0)) return f; const n = f.q / (o[0].q / o[0].n), k = Math.round(n * 4) / 4; return k > 0 && Math.abs(n - k) < 0.02 ? Object.assign({}, f, { n: k, e: o[0].e }) : f; };
+  st.diferencias = [...difs.values()].map(d => Object.assign({}, d, { items: d.items.map(f => enLoQueSalio(f, d.salio)) }));
   st.anulados = evs.filter(e => !vivo(e.id)).map(e => e.id);
   /* quién anuló o corrigió cada registro, y cuándo */
   st.anulo = {}; evs.forEach(e => { if (e.tipo === "anula" && e.ref && vivo(e.id)) st.anulo[e.ref] = { t: e.t, resp: (datos.get(e.id) || {}).resp || e.resp || "", obs: e.obs || "", id: e.id }; });

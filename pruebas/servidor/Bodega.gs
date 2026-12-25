@@ -55,7 +55,7 @@ var BOD_VISTA = {
   'Uso diario': { t: 'USO DIARIO', s: 'Cuánto se usó de cada producto cada día y en cada lugar: lo preparado, lo dañado, lo regalado y lo que falta entre dos conteos (lo vendido).', c: '#2E8B57', m: [], w: [90, 140, 200, 150, 90, 80, 240, 100, 170], f: [1], d: [8], filtro: true },
   Gastos: { t: 'GASTOS ANOTADOS CON REX', s: 'Las mismas columnas de EGRESOS del Control Financiero, para pasarlos sin volver a escribirlos.', c: '#E8A33D', m: [], w: [90, 150, 150, 230, 70, 60, 80, 60, 80, 90, 150, 220, 130, 120, 110, 100, 120, 90], f: [1], d: [7, 8, 9], filtro: true },
   Cierres: { t: 'CIERRES DE CAJA ANOTADOS CON REX', s: 'Las mismas columnas de CIERRE del Control Financiero. La diferencia la calcula Rex.', c: '#E8A33D', m: [], w: [90, 130, 100, 90, 110, 110, 110, 100, 90, 90, 100, 80, 90, 230, 120, 100, 120, 90], f: [1], d: [3, 4, 5, 6, 7, 8, 9, 10, 12, 13], filtro: true },
-  Medidas: { t: 'MEDIDAS', s: 'Cuánto trae cada empaque. Rex convierte con esta tabla: «una caja de Oreo», «cinco fundas» o «diez kilos» van a la misma cuenta. Cambia aquí TRAE y UNIDAD, o agrega una fila; Rex lo lee en menos de un minuto.', c: '#E8A33D', m: [1, 2, 3, 4, 6], w: [200, 100, 80, 100, 330, 130, 130, 150] },
+  Medidas: { t: 'MEDIDAS', s: 'Cuánto trae cada empaque. Rex convierte con esta tabla: «una caja de Oreo», «cinco fundas» o «diez kilos» van a la misma cuenta. Cambia aquí TRAE y UNIDAD, o agrega una fila; Rex lo lee en menos de un minuto.', c: '#E8A33D', m: [1, 2, 3, 4, 6], w: [200, 100, 80, 110, 340, 170, 130, 150] },
   Productos: { t: 'PRODUCTOS', s: 'La lista de productos, cómo más les dicen y el mínimo de cada lugar (B = bodega, P = producción, L1 y L2 = locales). Con el mínimo Rex avisa que algo se está acabando.', c: '#999999', m: [2, 3, 4, 6, 7, 8, 9, 10, 11], w: [120, 190, 120, 70, 210, 300, 190, 70, 170, 80, 70] },
   Lugares: { t: 'LUGARES', s: 'Los lugares y cómo se les dice al hablar.', c: '#999999', m: [2, 3, 4, 5, 6], w: [60, 180, 110, 130, 380, 80] },
   Personas: { t: 'PERSONAS', s: 'El equipo, con sus apodos separados por comas. Rex reconoce a cada quien por cualquiera de ellos.', c: '#999999', m: [1, 2, 3, 4], w: [150, 380, 150, 80] },
@@ -166,7 +166,8 @@ function bodVestir_(h, n, cab) {
   var r = h.getRange(f0, 1, 1, c.length); r.setValues([c]).setFontFamily('Arial').setFontSize(10).setFontWeight('bold').setFontColor('#ffffff').setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true);
   r.setBackgrounds([c.map(function (x, i) { return v && v.m.indexOf(i + 1) >= 0 ? '#E8A33D' : '#5B5B6B'; })]); h.setFrozenRows(f0);
   if (!v) return;
-  (v.w || []).forEach(function (w, i) { h.setColumnWidth(i + 1, w); });
+  /* que ningún título se parta: la columna mide por lo menos lo que su palabra más larga (y la flecha del filtro) */
+  c.forEach(function (t, i) { var larga = Math.max.apply(null, String(t).split(' ').map(function (x) { return x.length; })); h.setColumnWidth(i + 1, Math.max((v.w || [])[i] || 90, Math.ceil(larga * 8.8) + (v.filtro ? 44 : 20))); });
   var col = function (i, f) { h.getRange(f0 + 1, i, max - f0, 1).setNumberFormat(f); };
   (v.f || []).forEach(function (i) { col(i, 'dd/mm/yyyy'); }); (v.hh || []).forEach(function (i) { col(i, 'hh:mm'); }); (v.h || []).forEach(function (i) { col(i, '@'); }); (v.d || []).forEach(function (i) { col(i, '$#,##0.00'); });
 }
@@ -295,7 +296,7 @@ function bodPoner_(n, filas) {
 }
 function bodNum_(v) { if (typeof v === 'number') return v; var x = parseFloat(String(v).replace(',', '.')); return isFinite(x) ? x : v; }
 /* «1 caja de Oreo = 12 kilos = 26,5 libras»: es una fórmula, así cambia sola cuando alguien corrige el número */
-function bodSeLee_(h, fila, cuantas) { var r = []; for (var i = 0; i < cuantas; i++) { var f = fila + i; r.push(['=IF(A' + f + '="";"";"1 "&B' + f + '&" de "&A' + f + '&" = "&C' + f + '&" "&D' + f + '&IF(LEFT(D' + f + ';4)="kilo";" = "&ROUND(C' + f + '*220462/100000;1)&" libras";""))']); } h.getRange(fila, 5, cuantas, 1).setFormulas(r); }
+function bodSeLee_(h, fila, cuantas) { var r = []; for (var i = 0; i < cuantas; i++) { var f = fila + i; r.push(['=IF(A' + f + '="";"";"1 "&B' + f + '&" de "&A' + f + '&" = "&C' + f + '&" "&IF(C' + f + '=1;REGEXREPLACE(D' + f + '&"";"(dad)es$|s$";"$1");D' + f + ')&IF(LEFT(D' + f + ';4)="kilo";" = "&ROUND(C' + f + '*220462/100000;1)&" libras";""))']); } h.getRange(fila, 5, cuantas, 1).setFormulas(r); }
 
 /* ───────────── Lugares, personas, productos y ajustes (se editan en la hoja) ───────────── */
 
@@ -529,7 +530,7 @@ function bodEsquema_(s, cerrar) {
 function bodegaPreparar() {
   var p = props(), id = p.getProperty(BOD.LIBRO), ss = id ? SpreadsheetApp.openById(id) : SpreadsheetApp.create('Rex Bodega (PRUEBAS)');
   p.setProperty(BOD.LIBRO, ss.getId()); if (!id) p.setProperty(BOD.FILA, '4');
-  ss.setSpreadsheetTimeZone(ZONA);
+  ss.setSpreadsheetTimeZone(ZONA); bodIdioma_(ss);
   Object.keys(BOD_HOJAS).forEach(function (n) { if (!ss.getSheetByName(n)) bodVestir_(ss.insertSheet(n), n); });
   ss.getSheetByName('Eventos').hideSheet();
   if (!p.getProperty(BOD.N)) p.setProperty(BOD.N, String(Math.max(0, ss.getSheetByName('Eventos').getLastRow() - 1)));
@@ -542,7 +543,7 @@ function bodegaPreparar() {
 function bodegaOrdenar() {
   var lock = LockService.getScriptLock(); lock.waitLock(25000);
   try {
-    var ss = bodLibro_(), p = props(); BOD_FILA_ = 4;
+    var ss = bodLibro_(), p = props(); BOD_FILA_ = 4; bodIdioma_(ss);
     Object.keys(BOD_VISTA).forEach(function (n) {
       var h = ss.getSheetByName(n); if (!h) { h = ss.insertSheet(n); bodVestir_(h, n); return; }
       /* la hoja vieja tenía los nombres en la primera fila: se le hace sitio arriba */
@@ -550,7 +551,7 @@ function bodegaOrdenar() {
       if (!cab) { var ancho = Math.max(1, h.getLastColumn()); cab = h.getRange(4, 1, 1, ancho).getValues()[0].map(function (x) { return String(x).toUpperCase(); }).filter(String); if (!cab.length) cab = BOD_HOJAS[n]; }
       bodVestir_(h, n, cab); if (n === 'Inventario') h.setFrozenColumns(1);
     });
-    p.setProperty(BOD.FILA, '4'); SpreadsheetApp.flush();
+    p.setProperty(BOD.FILA, '4'); var md = ss.getSheetByName('Medidas'); if (md.getLastRow() > 4) bodSeLee_(md, 5, md.getLastRow() - 4); SpreadsheetApp.flush();
     bodegaColores_(ss); bodegaInicio_(ss); bodegaCompletarAjustes(true);
     BOD_ORDEN.forEach(function (n, i) { var h = ss.getSheetByName(n); if (h) { ss.setActiveSheet(h); ss.moveActiveSheet(i + 1); } });
     ss.setActiveSheet(ss.getSheetByName('INICIO'));
@@ -558,6 +559,8 @@ function bodegaOrdenar() {
   } finally { lock.releaseLock(); }
   Logger.log('Hoja ordenada.');
 }
+/* Los números se escriben igual que en el Control Financiero (coma para los decimales): si alguien pone «4,5» son cuatro y medio */
+function bodIdioma_(ss) { var i = 'es_EC'; try { i = libro().getSpreadsheetLocale() || i; } catch (e) {} try { if (ss.getSpreadsheetLocale() !== i) ss.setSpreadsheetLocale(i); } catch (e) { console.error('Idioma de la hoja: ' + e); } }
 /* Colores que avisan, filtros y listas para elegir */
 function bodegaColores_(ss) {
   var regla = function (h, rango, formula, fondo, letra) { var r = SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied(formula).setRanges([h.getRange(rango)]); if (fondo) r.setBackground(fondo); if (letra) r.setFontColor(letra); return r.build(); };

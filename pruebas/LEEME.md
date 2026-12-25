@@ -54,9 +54,11 @@ node tests/nucleo.test.mjs
 node tests/oficina.test.mjs
 node tests/hoja.test.mjs
 node tests/negocio.sim.mjs 21 60000
+node tests/dias.test.mjs 11 6000 6
 node construir.mjs index.html
 node tests/pagina.test.mjs index.html
 ```
+`dias.test` es el entrenamiento: días simulados con órdenes variadas, dichas como habla el equipo (`tests/dias.mjs`), que tienen que quedar guardadas sin un error. Los tres números son la semilla del azar, cuántas frases y cuántas fallas mostrar. Lo que falla se arregla en el código y se deja como prueba en `nucleo.test`.
 
 ## Empezar de cero o cambiar el enlace
 En el editor de Apps Script: `bodegaVaciar` borra los registros (deja lugares, personas, productos y ajustes) y `bodegaCambiarEnlace` anula los enlaces anteriores y crea uno nuevo en la pestaña «Conexión».

@@ -83,7 +83,7 @@ async function sincronizar() {
   subiendo = (async () => {
     for (let v = 0; v < 6; v++) {
       const p = pend().slice(0, 200), r = p.length ? await nube.pedir("guardar", { desde: nMax, eventos: p.map(e => Object.assign({}, e, { filas: filasHoja(e, H) }, hojaDe(e) ? { hoja: hojaDe(e) } : {})) }) : await nube.pedir("traer", { desde: nMax }); if (!r.ok) break; if (await epoca(r)) continue;
-      if (r.asignados) p.forEach(e => { if (r.asignados[e.id]) e.n = r.asignados[e.id]; }); if (p.length) { guardo = true; await store.poner(p); } if (r.inv !== undefined) invH = r.inv; const n = juntar(r.nuevos || []); (r.nuevos || []).forEach(e => { if (["pedido", "envio", "aviso", "recepcion", "entrada"].includes(e.tipo) && e.eq !== app.equipo && Date.now() - (e.creado || e.t) < 15 * MIN) llegando.set(e.id, Date.now()); }); if (r.hasta != null) nMax = Math.max(nMax, r.hasta); else if (r.n != null && !(r.nuevos && r.nuevos.length >= 1500)) nMax = Math.max(nMax, r.n); else if (r.nuevos && r.nuevos.length) nMax = Math.max(nMax, ...r.nuevos.map(e => e.n)); await store.escribir("n", nMax); if (n || p.length) { H.limpiar(); app.ver = (app.ver || 0) + 1; pintar(); } if (!pend().length && nMax >= (r.n || 0)) break;
+      if (r.asignados) p.forEach(e => { if (r.asignados[e.id]) e.n = r.asignados[e.id]; }); if (p.length) { guardo = true; await store.poner(p); } if (r.inv !== undefined) invH = r.inv; const n = juntar(r.nuevos || []); (r.nuevos || []).forEach(e => { if (e.eq !== app.equipo && Date.now() - (e.creado || e.t) < 15 * MIN) { if (["pedido", "envio", "aviso", "recepcion", "entrada"].includes(e.tipo)) llegando.set(e.id, Date.now()); else if (e.tipo === "dato" && e.obs && e.ref) llegando.set(String(e.ref), Date.now()); } }); if (r.hasta != null) nMax = Math.max(nMax, r.hasta); else if (r.n != null && !(r.nuevos && r.nuevos.length >= 1500)) nMax = Math.max(nMax, r.n); else if (r.nuevos && r.nuevos.length) nMax = Math.max(nMax, ...r.nuevos.map(e => e.n)); await store.escribir("n", nMax); if (n || p.length) { H.limpiar(); app.ver = (app.ver || 0) + 1; pintar(); } if (!pend().length && nMax >= (r.n || 0)) break;
     }
     anunciar();
     /* la pestaña «Inventario» la escribe el equipo que registró; si ese se apagó antes, otro lo hace un rato después */
@@ -129,7 +129,7 @@ let tB = 0; function brindis(t, mal) { const b = $("#brindis"); if (!b) return; 
 const llegando = new Map(); let tGlobo = 0;
 const contado = () => app.contado || (app.contado = new Set(app.practica ? [] : ls.leer("contado", []))), yaConte = v => { v.forEach(x => contado().add(x.id)); if (!app.practica) ls.poner("contado", [...contado()].slice(-400)); };
 /* Lo nuevo de este lugar que Rex todavía no contó en este equipo, en una sola frase */
-function porContar(l, solo) { const v = H.novedades(l).filter(x => !contado().has(x.id) && (!solo || solo(x))); return { v, txt: v.slice(0, 3).map(x => x.txt).join(" ") + (v.length > 3 ? ` Y hay ${v.length - 3 === 1 ? "una cosa más" : `${v.length - 3} cosas más`} en la pantalla.` : "") }; }
+function porContar(l, solo) { const v = H.novedades(l).filter(x => !contado().has(x.id) && (!solo || solo(x.ref || x.id))); return { v, txt: v.slice(0, 3).map(x => x.txt).join(" ") + (v.length > 3 ? ` Y hay ${v.length - 3 === 1 ? "una cosa más" : `${v.length - 3} cosas más`} en la pantalla.` : "") }; }
 function enFrase(q) { const r = $(".rex"); if (!r || vivo.abierta() || dictando) return; if (q === "habla") { r.dataset.e = "hablando"; cara("habla"); clearTimeout(tGlobo); } else { r.dataset.e = "apagado"; cara("apagado"); tGlobo = setTimeout(() => { if (!vivo.abierta() && !dictando && !frases.hablando) reposo(); }, 6000); setTimeout(anunciar, 400); } }
 async function decirRex(texto, o = {}) { if (app.pref.avisos === false) return; try { await frases.decir(texto, o); } catch (e) { console.warn("Rex no pudo hablar:", e.message); if (o.guardar && nube.conectada()) decirNavegador(texto); } }
 /* «Hola, me encuentro en bodega. Ana solicita 2 baldes de frutilla para producción.» */
@@ -139,9 +139,9 @@ function saludar(l) {
 }
 /* Algo que registró otro equipo para este lugar. Se espera un momento a que digan el nombre, y nunca se habla encima de una conversación. */
 function anunciar() {
-  if (!llegando.size) return; if (!app.lugar || !H) { llegando.clear(); return; } const t = Date.now(), nov = new Map(H.novedades(app.lugar).map(x => [x.id, x])), listos = new Set();
+  if (!llegando.size) return; if (!app.lugar || !H) { llegando.clear(); return; } const t = Date.now(), nov = new Map(H.novedades(app.lugar).map(x => [x.ref || x.id, x])), listos = new Set();
   llegando.forEach((t0, id) => { const x = nov.get(id); if (!x) { if (t - t0 > 20000) llegando.delete(id); return; } const e = app.eventos.find(z => z.id === id), con = e && (e.resp || app.eventos.some(z => z.tipo === "dato" && z.ref === id && z.resp)); if (con || t - t0 > 14000) listos.add(id); });
-  if (!listos.size || vivo.abierta() || dictando || frases.hablando) return; const n = porContar(app.lugar, x => listos.has(x.id)); listos.forEach(id => llegando.delete(id)); if (!n.v.length) return; yaConte(n.v); clearTimeout(tEj); clearTimeout(tGlobo); globo("", n.txt, n.txt.length > 90);
+  if (!listos.size || vivo.abierta() || dictando || frases.hablando) return; const n = porContar(app.lugar, id => listos.has(id)); listos.forEach(id => llegando.delete(id)); if (!n.v.length) return; yaConte(n.v); clearTimeout(tEj); clearTimeout(tGlobo); globo("", n.txt, n.txt.length > 90);
   if (app.pref.avisos !== false && bocina.despierto()) { bocina.sonido("llega"); decirRex(n.txt); } else tGlobo = setTimeout(() => { if (!vivo.abierta() && !dictando) reposo(); }, 12000);
 }
 /* ───────────── «Oye, no olvides: ya no hay leche en polvo» ─────────────
