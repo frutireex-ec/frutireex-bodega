@@ -279,7 +279,9 @@ export function cantidadesDichas(t, medidas) {
 }
 
 /* ───────────── Respaldo: ¿lo que anotó un agente está de verdad en lo que dijo la persona? ───────────── */
-const separado = t => norm(String(t).replace(/½/g, " y medio ").replace(/¼/g, " y cuarto ").replace(/(\d)\s*[.,](?=\s|$)/g, "$1 ")).replace(/(\d)([a-z])/g, "$1 $2").split(" ").filter(Boolean);
+/* «quince kilos y medio de frutilla» a veces se transcribe «15 kg en medio de frutilla» */
+const yMedio = t => String(t).replace(/\b(kgs?|kilos?|litros?|l|libras?|lb|baldes?|cajas?|fundas?|canastos?|sacos?|latas?|frascos?|racimos?|cubetas?|paquetes?)(\.?) (?:en|e|hay|i|ya) (medi[oa])(?= de (?!la\b|el\b|los\b|las\b)|[\s.,;]*$)/gi, "$1$2 y $3");
+const separado = t => norm(yMedio(t).replace(/½/g, " y medio ").replace(/¼/g, " y cuarto ").replace(/(\d)\s*[.,](?=\s|$)/g, "$1 ")).replace(/(\d)([a-z])/g, "$1 $2").split(" ").filter(Boolean);
 /* Todos los números de un texto: «2 kg y medio» → 2, 2,5 y 0,5; «kilo y cuarto» → 1,25 */
 export function numerosEn(texto) {
   const w = separado(texto), out = new Set(), esN = x => x != null && (/^\d+([.,/]\d+)*$/.test(x) || x in UNI || x in DEC || x in CEN || /^(mil|medio|media|cuarto|docenas?|par|pares)$/.test(x)), cola = i => { if (w[i] !== "y") return 0; if (/^(medio|media)$/.test(w[i + 1] || "")) return 0.5; if (w[i + 1] === "cuarto" || (w[i + 1] === "un" && w[i + 2] === "cuarto")) return 0.25; return w[i + 1] === "tres" && w[i + 2] === "cuartos" ? 0.75 : 0; };
@@ -298,7 +300,7 @@ export function medidaEn(texto, medida) {
 /* Qué cantidad y qué medida van con un producto en lo que dijo la persona. formas = maneras de nombrarlo (["frutilla", "fresa"…]).
    → [{ n, m, como }] · como: "medida" («2 baldes de fresa», «fresa, 1 kilo y medio») · "heredada" («3 cajas de leche y 2 de durazno») · "contado" («4 vasos», «agua 18») */
 const N1 = "(?:\\d[\\d.,/]*|mil|medi[oa]|cuarto|docenas?|par|" + Object.keys(Object.assign({}, UNI, DEC, CEN)).filter(x => x !== "cero").join("|") + "|cero)", NN = `${N1}(?: (?:y )?${N1})*?`, COLA = "(?: y (?<c>medi[oa]|un cuarto|cuarto|tres cuartos))?", MEDIDAS = new Set([...Object.keys(PESOS), ...Object.keys(LIQ), "caja", "paquete", "paca", "saco", "bulto", "jaba", "gaveta", "canasto", "cubeta", "funda", "fundita", "tanda", "balde", "bandeja", "racimo", "mano", "lata", "olla", "frasco", "tarro", "rollo", "botella", "recipiente", "unidad"]);
-const mas = c => !c ? 0 : /^medi/.test(c) ? 0.5 : /tres/.test(c) ? 0.75 : 0.25, partes = t => norm(String(t).replace(/½/g, " y medio ").replace(/¼/g, " y cuarto ").replace(/[\n:]+/g, " , ").replace(/([.;!?¡¿]+)(?=\s|$)/g, " PUNTO ").replace(/,(?=\s|$)/g, " COMA ").replace(/(\d)\s*(?=[a-záéíóúñ])/gi, "$1 ")).split(" ").filter(Boolean).map(x => x === "punto" ? "." : x === "coma" ? "," : x);
+const mas = c => !c ? 0 : /^medi/.test(c) ? 0.5 : /tres/.test(c) ? 0.75 : 0.25, partes = t => norm(yMedio(t).replace(/½/g, " y medio ").replace(/¼/g, " y cuarto ").replace(/[\n:]+/g, " , ").replace(/([.;!?¡¿]+)(?=\s|$)/g, " PUNTO ").replace(/,(?=\s|$)/g, " COMA ").replace(/(\d)\s*(?=[a-záéíóúñ])/gi, "$1 ")).split(" ").filter(Boolean).map(x => x === "punto" ? "." : x === "coma" ? "," : x);
 export function dichos(texto, formas) {
   const fs = [...new Set(formas.map(f => tokens(f).filter(w => !VACIAS.has(w)).join(" ")).filter(Boolean))].sort((a, b) => b.length - a.length), voc = [...new Set(fs.flatMap(f => f.split(" ")))].filter(w => w.length >= 5), out = [];
   /* «ocho latas de leche condensada» no habla de «leche»: los nombres más largos de otros productos se tapan (formas.otras) */

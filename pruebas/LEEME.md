@@ -48,6 +48,8 @@ Versión nueva de Rex. No reemplaza a la página publicada (`index.html`, V8): v
 - Con qué se pagó y de quién vino solo se guardan si se dijeron. Un precio cuatro veces mayor o menor que el de la última compra se confirma.
 - En una entrega, el mismo nombre en los dos lados se confirma una vez: casi siempre es que se oyó otra vez el que acaba de decir Rex.
 - Después de cada turno, `vivo.js` revisa lo que hizo el modelo: si dijo «registrado» sin llamar a la herramienta, si leyó la llamada en voz alta, si dio una cantidad sin mirar el inventario o si no anotó un nombre claro, se le recuerda o lo hace el código.
+- Si dijeron cuatro productos y se anotaron tres, Rex lo pregunta al terminar: «También oí granulado, y no lo anoté. ¿Cuánto era?».
+- Si Google corta la conversación cuando falta un nombre o alguien está hablando, Rex vuelve a abrir solo y sigue donde iba. Si se corta otra vez en menos de 45 segundos, solo lo avisa en la pantalla.
 - Aquí no van claves, enlaces de conexión ni nombres reales. `construir.mjs` se detiene si encuentra una clave.
 
 ## Probar y armar

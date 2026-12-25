@@ -658,6 +658,8 @@ export function crearHerramientas(ctx) {
       return pedirResp({ ok: true, id: n.id, decir: `${dato && !(a.items && a.items.length) ? "Anotado" : "Corregido"}: ${F.describir({ ev: n, tipo: n.tipo }, true)}${dato ? conCosto(n) : ""}${fue && !["gasto", "cierre"].includes(n.tipo) ? ", " + fechaTxt(fue.d, diaDe(A())) : ""}${nombre(n.resp)}.` }, n0, falta ? "¿Quién hace el cambio?" : (n.resp || esperaEnvia(n), pregDe(n)));
     },
     responsable(a) {
+      /* «despáchale a Rosa, lo envía Luis»: lo que sale lo firma quien lo envía; Rosa es para quien va */
+      if (a.envia && a.nombre && !a.id && !porEnvia.length) { const p = sinResp.map(id => est().movs.find(m => m.id === id)).filter(Boolean); if (p.length && p.every(m => m.tipo === "envio")) a = Object.assign({}, a, { nombre: a.envia, envia: "" }); }
       /* en una entrega pueden contestar los dos nombres juntos: primero queda quién lo envió */
       const dos = porEnvia.length || a.envia ? repartir(a) : null; if (dos) a = Object.assign({}, a, { nombre: dos.nombre, envia: dos.envia });
       if (dos && dos.envia) {

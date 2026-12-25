@@ -35,6 +35,8 @@ const base = V8.PRODUCTOS.map(p => {
 });
 /* «Godzilla» a secas, como sale en la lista de los domingos, es el recipiente grande */
 base.filter(p => p.id === "tarro_godzilla").forEach(p => p.sin.push("godzilla"));
+/* así se escribe casi siempre «grageas» cuando se dicta */
+base.filter(p => p.id === "grageas").forEach(p => p.sin.push("grajeas", "grajea"));
 /* «crema» a secas es la Crema Reex; «chocolate» a secas es el derretido, como lo dicen en el local */
 export const PRODUCTOS = base.concat(NUEVOS.map(p => Object.assign({ prov: "", dem: 0 }, p, { min: Object.assign({ bodega: 0, produccion: 0, local: 0 }, p.min) })));
 

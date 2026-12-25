@@ -174,8 +174,13 @@ function enVivo(q, d) {
   else if (q === "herramienta") { if (d.n === "responsable" && d.r.ok && d.r.id && !d.r.falta) bocina.sonido("guarda"); /* con el nombre queda completo: se oye al instante, antes de que Rex lo diga */ if (d.r && d.r.alerta && app.lugar) yaRecorde(H.recordatorio(app.lugar).claves); if (d.r && d.r.id && d.r.ok) hecho(d.r); else if (d.r && !d.r.ok) cara("duda"); }
   else if (q === "espera") como("Preguntando", "a la Oficina…");
   else if (q === "falla") { const m = /quota|exhaust|429|limit/i.test(d.msj || "") || d.cod === 429 ? "Se acabó el cupo gratis de voz por ahora." : d.tipo === "sin_conexion" ? "Este equipo no está conectado a la hoja: la voz en vivo no puede abrir." : "No se pudo abrir la voz en vivo" + (d.msj ? " (" + String(d.msj).slice(0, 90) + ")" : "") + "."; console.warn("Voz en vivo:", d); app.ultimaFalla = { t: Date.now(), d }; porDictado(m); }
-  else if (q === "corte") brindis("Se cortó la conversación. Toca «Hablar con Rex» para seguir.", true);
-  else if (q === "fin") { setTimeout(anunciar, 2500); sinNombre(A.olvidar()); if (d.porque !== "falla") setTimeout(() => { if (!vivo.abierta() && !dictando) reposo(); }, d.herr ? 6000 : 1200); r.dataset.e = "apagado"; boton("Hablar con Rex"); if (d.porque !== "falla") { cara("apagado"); como("", ""); } if (!app.pref.manos) setTimeout(() => { if (!vivo.abierta() && !app.pref.manos) mic.apagar(); }, 400); desp.seguir(); }
+  else if (q === "corte") { if (!retoma) brindis("Se cortó la conversación. Toca «Hablar con Rex» para seguir.", true); }
+  else if (q === "fin") { retoma = d.porque === "corte" && reanuda(d); if (retoma) return; setTimeout(anunciar, 2500); sinNombre(A.olvidar()); if (d.porque !== "falla") setTimeout(() => { if (!vivo.abierta() && !dictando) reposo(); }, d.herr ? 6000 : 1200); r.dataset.e = "apagado"; boton("Hablar con Rex"); if (d.porque !== "falla") { cara("apagado"); como("", ""); } if (!app.pref.manos) setTimeout(() => { if (!vivo.abierta() && !app.pref.manos) mic.apagar(); }, 400); desp.seguir(); }
+}
+/* Google cortó la conversación cuando faltaba un nombre o alguien estaba hablando: Rex vuelve a abrir solo y sigue donde iba. Si se corta otra vez enseguida, queda el aviso */
+let tCorte = 0, retoma = false; function reanuda(d) {
+  const q = A.faltaNombre(); if (!(q || d.aMedias) || Date.now() - tCorte < 45000) return false; tCorte = Date.now(); como("Se cortó un momento", "Ya vuelvo");
+  setTimeout(() => { if (!vivo.abierta()) vivo.abrir({ decir: "Se cortó un momento. " + (q || "¿Me lo repites?") }); }, 350); return true;
 }
 let tH = 0; function franja(html, ms) { const h = $("#hecho"); if (!h) return; h.innerHTML = html; h.hidden = false; clearTimeout(tH); const ir = () => { if (h.contains(document.activeElement)) { tH = setTimeout(ir, 8000); return; } h.hidden = true; }; tH = setTimeout(ir, ms); return h; }
 /* Lo último que se registró, con «Deshacer». Si todavía no tiene responsable, ahí mismo se puede escribir. */
