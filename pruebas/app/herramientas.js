@@ -300,7 +300,7 @@ export function crearHerramientas(ctx) {
   const PASO = /\b(se (?:me |nos |le )?(?:dan|bot|romp|cay|reg|pudr|quem|gast|acab|prepar|hiz|hic)[a-z]*|lleg(?:o|aron)|entr(?:o|aron)|sali(?:o|eron)|sal(?:e|en)|sa(?:que|co|caron|camos)|mand(?:e|o|amos|aron)|llev(?:e|o|amos|aron)|hic(?:e|imos)|prepar(?:e|o|amos|aron)|compr(?:e|o|amos|aron)|regal(?:e|o|amos|aron))\b/;
   /* «no era atún, era durazno», en un registro de varios productos: se cambia el que nombraron como equivocado, o el que tiene esa misma cantidad y empaque */
   function cambiado(items, nuevos, i) {
-    if (items.length === 1) return nuevos.filter(x => x.q > 0).length === 1 ? 0 : -1; const libre = x => !nuevos.some(z => z.p === x.p), m = dichoN().match(/\b(?:no (?:es|son|era|eran|fue|fueron)|en (?:vez|lugar) de) (.+?)(?= (?:era|eran|es|son|sino|fue|fueron|ahora|pon|ponle|cambia)\b|$)/), r = m && buscarProducto(memo.idx, m[1]), ids = r && r.id ? [r.id, EN_CRUDO[r.id]] : [];
+    if (items.length === 1) return nuevos.filter(x => x.q > 0).length === 1 ? 0 : -1; const libre = x => !nuevos.some(z => z.p === x.p && z.q > 0), m = dichoN().match(/\b(?:no (?:es|son|era|eran|fue|fueron)|en (?:vez|lugar) de) (.+?)(?= (?:era|eran|es|son|sino|fue|fueron|ahora|pon|ponle|cambia)\b|$)/), r = m && buscarProducto(memo.idx, m[1]), ids = r && r.id ? [r.id, EN_CRUDO[r.id]] : [];
     const v = items.filter(x => libre(x) && ids.includes(x.p)), g = v.length ? v : items.filter(x => libre(x) && x.n === i.n && x.e === i.e); return g.length === 1 ? items.indexOf(g[0]) : -1;
   }
   const mismas = (x, y) => { const s = v => (v || []).filter(i => i.q > 0).map(i => i.p + ":" + r3(i.q)).sort().join(); return s(x) === s(y); };
