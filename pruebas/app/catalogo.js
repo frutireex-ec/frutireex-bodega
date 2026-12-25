@@ -22,7 +22,7 @@ const NUEVOS = [
   { id: "chamoy_dulce", n: "Chamoy dulce", f: "chamoy dulce", cat: "chill", u: "L", e: [["frasco", 0.4], ["botella", 0.4]], c: 0, s: 1, ruta: ["bodega", "local"], min: { local: 0.4 }, sin: ["chamoy dulce", "chamoi dulce"] },
   { id: "chamoy_salado", n: "Chamoy salado", f: "chamoy salado", cat: "chill", u: "L", e: [["frasco", 0.4], ["botella", 0.4]], c: 0, s: 1, ruta: ["bodega", "local"], min: { local: 0.4 }, sin: ["chamoy salado", "chamoi salado"] },
   { id: "agua", n: "Agua sin gas", f: "agua", cat: "bebida", u: "u", e: [["paca", 24], ["paquete", 12]], c: 0, s: 1, ruta: ["bodega", "local"], min: { local: 12 }, sin: ["agua", "aguas", "botella de agua", "botellas de agua", "agua sin gas"] },
-  { id: "guitig", n: "Güitig", f: "Güitig", cat: "bebida", u: "u", e: [["paca", 12], ["paquete", 6]], c: 0, s: 1, ruta: ["bodega", "local"], min: { local: 12 }, sin: ["guitig", "guitigs", "agua con gas", "agua mineral", "witig", "wuitig", "huitig"] },
+  { id: "guitig", n: "Güitig", f: "Güitig", cat: "bebida", u: "u", e: [["paca", 12], ["paquete", 6]], c: 0, s: 1, ruta: ["bodega", "local"], min: { local: 12 }, sin: ["guitig", "guitigs", "agua con gas", "agua mineral", "witig", "wuitig", "huitig", "huitil", "guiti", "wii"] },
   { id: "tenedor_armado", n: "Tenedores armados", f: "tenedores armados", cat: "desc", u: "u", e: [["paquete", 50], ["funda", 50]], c: 0, prep: 1, s: 1, ruta: ["local"], min: { local: 100 }, sin: ["tenedor armado", "tenedores armados", "cubiertos armados", "cubierto armado"] }
 ];
 

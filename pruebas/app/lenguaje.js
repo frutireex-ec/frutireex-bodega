@@ -292,7 +292,8 @@ export function numerosEn(texto) {
 const canon = w => { w = sinDim(singular(w)); return w in PESOS ? "p" + PESOS[w] : w in LIQ ? "l" + LIQ[w] : w in UNID ? "u" : IGUAL[w] || w; };
 export function medidaEn(texto, medida) {
   const m = singular(norm(medida || "").split(" ")[0] || ""); if (!m) return true; const c = canon(m); if (c === "u") return true;
-  return separado(texto).some(x => canon(x) === c || (m.length > 3 && x.length > 3 && distancia(singular(x), m, 1) <= 1));
+  /* «para» no es una paca mal oída, ni «mando» una mano, ni «saca» un saco */
+  return separado(texto).some(x => canon(x) === c || (m.length > 3 && x.length > 3 && !/^(para|cada|saca|sacas|sacan|mando|manda|mandan|pasa|pasan|paga|lava|lavan|bote|boto|botan)$/.test(x) && distancia(singular(x), m, 1) <= 1));
 }
 /* Qué cantidad y qué medida van con un producto en lo que dijo la persona. formas = maneras de nombrarlo (["frutilla", "fresa"…]).
    → [{ n, m, como }] · como: "medida" («2 baldes de fresa», «fresa, 1 kilo y medio») · "heredada" («3 cajas de leche y 2 de durazno») · "contado" («4 vasos», «agua 18») */

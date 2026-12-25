@@ -159,6 +159,9 @@ export function revisar(ev, st, cfg) {
     let max = 0, n = 0; st.movs.forEach(x => { if (x.tipo !== ev.tipo) return; (x.ev.items || []).forEach(i => { if (i.p === p) { n++; if (i.q > max) max = i.q; } }); });
     if (n >= 3 && q > max * 3 + EPS) av.push({ tipo: "mucho", p, q, max });
   });
+  /* precio raro: cuatro veces más o menos que la última compra de lo mismo. Casi siempre es un número mal oído («1,63» por «63») */
+  if (ev.tipo === "entrada") { const cuesta = (e, p) => { const v = (e.items || []).filter(i => i.p === p), q = v.reduce((s, i) => s + i.q, 0), c = v.reduce((s, i) => s + (i.costo || 0), 0) || (v.length === (e.items || []).length && e.total > 0 ? e.total : 0); return q > 0 && c > 0 ? c / q : 0; };
+    m.forEach((q, p) => { const hoy = cuesta(ev, p); if (!hoy) return; const a = st.movs.filter(x => x.tipo === "entrada" && x.id !== ev.id && cuesta(x.ev, p) > 0).pop(); if (!a) return; const era = cuesta(a.ev, p), r = hoy / era; if (r > 4 || r < 0.25) av.push({ tipo: "precio", p, era: Math.round(era * q * 100) / 100, hoy: Math.round(hoy * q * 100) / 100 }); }); }
   /* repetido: lo mismo, entre los mismos lugares, en los últimos 10 minutos; o en la última hora y media si llegó por otro lado
      (lo dijeron a Rex y también lo mandaron por WhatsApp o en una foto) */
   const huella = x => [x.tipo, x.de || "", x.a || "", x.en || "", (x.items || []).map(i => i.p + ":" + r3(i.q)).sort().join(",")].join("|"), h = huella(ev);

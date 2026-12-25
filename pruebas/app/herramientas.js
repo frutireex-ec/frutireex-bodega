@@ -56,6 +56,8 @@ export function crearHerramientas(ctx) {
     const todas = ctx.cfg.personas || [], formas = p => [p.n, ...(p.ap || [])].map(norm).filter(Boolean), halla = f => { const p = todas.find(x => formas(x).some(f)); return p && p.n; }, junto = suenaA(t);
     const ya = halla(g => g === t) || halla(g => g.split(" ")[0] === t) || (junto.length > 2 && halla(g => suenaA(g.split(" ")[0]) === junto || suenaA(g) === junto)); if (ya) return ya;
     if (t.length >= 5) { const v = todas.filter(p => formas(p).some(g => distancia(g, t, 1) <= 1)); if (v.length === 1) return v[0].n; }
+    /* «Rosa Cuesta» por «Rosa, pues»: el nombre es de alguien del equipo y lo demás es ruido. Con «don» o «señora» es otra persona */
+    if (t.includes(" ") && !/\b(don|dona|senor|senora|sr|sra)\b/.test(norm(n))) { const v = todas.filter(p => formas(p).includes(t.split(" ")[0])); if (v.length === 1 && !v[0].n.includes(" ")) return v[0].n; }
     /* alguien que no está en el equipo: se guarda como lo dijeron, con sus tildes («Señor Pérez»), y siempre igual que la primera vez */
     const w = t.split(" ").slice(0, 3), k = w.join(" "), previo = ctx.eventos().find(e => [e.resp, e.entrega, e.recibe].some(x => x && norm(x) === k)); if (previo) return [previo.resp, previo.entrega, previo.recibe].find(x => x && norm(x) === k);
     const dichas = String(n).split(/[\s,.;:]+/); return w.map(x => CAP((dichas.find(y => norm(y) === x) || x).toLowerCase())).join(" ");
@@ -116,7 +118,7 @@ export function crearHerramientas(ctx) {
   function momento(a) { const t = A(); if (a.t > 0) return a.t; const m = numero(a.hace_minutos); return m > 0 && m < 60 * 24 * 8 ? t - m * MIN : t; }
 
   function poner(ev, extra, callado) {
-    ev.id = ev.id || nuevoId(ev.t); ev.fuente = ev.fuente || ctx.fuente || "pantalla";
+    ev.id = ev.id || nuevoId(ev.t); if (oral() && dichoN()) fraseDe.set(ev.id, dichoN()); ev.fuente = ev.fuente || ctx.fuente || "pantalla";
     aMedias = null; porSumar = null; if (!/^(entrada|decision)$/.test(ev.tipo)) porEnvia = []; /* la pregunta de quién lo envió era de lo anterior */ if (ctx.extra) Object.assign(ev, ctx.extra(ev));
     const evs = [...(extra || []), ev]; evs.forEach(e => { e.fuente = e.fuente || ev.fuente; }); ctx.guardar(evs); memo = null; deEsta.add(ev.id);
     if (ev.tipo === "anula") { const k = sinResp.indexOf(ev.ref); if (k >= 0) sinResp.splice(k, 1); } else ctx.ultimo = ev.id;
@@ -129,11 +131,13 @@ export function crearHerramientas(ctx) {
   /* Qué clase de registro es: quien pagó el gas no tiene por qué ser quien botó la leche */
   const clase = id => { const e = ctx.eventos().find(x => x.id === id); return !e ? "" : ["recepcion", "decision"].includes(e.tipo) ? "llegada" : e.tipo; };
   const HIZO = [[/\bpag(o|ue|aron|amos)\b/, ["gasto", "entrada"]], [/\b(boto|botaron|dano|danaron|rompio|cayo|cayeron)\b/, ["merma"]], [/\b(llevo|lleva|llevaron|mando|manda|saco|despacho|envio)\b/, ["envio"]], [/\b(preparo|prepararon|lavo|pico|batio)\b/, ["preparacion"]], [/\b(conto|contaron)\b/, ["conteo"]], [/\bcerro\b/, ["cierre"]], [/\b(recibio|recibieron|recogio)\b/, ["llegada", "entrada"]], [/\b(compro|trajo|trajeron)\b/, ["entrada", "gasto"]], [/\baviso\b/, ["aviso"]], [/\bpidio\b/, ["pedido"]], [/\b(cambio|corrigio|borro|anulo|quito)\b/, ["anula"]]];
+  /* «salieron dos cajas para producción, y también boté un racimo»: dos registros dichos en la misma frase los hizo la misma persona. Se pregunta una sola vez por los dos */
+  const fraseDe = new Map(), unaFrase = () => sinResp.length > 1 && !porEnvia.length && !!fraseDe.get(sinResp[0]) && sinResp.every(id => fraseDe.get(id) === fraseDe.get(sinResp[0]));
   /* De cuáles habla quien contesta: «lo pagó Marcela» es el gasto; «todo» o «soy Ana», todos; un nombre solo, lo último que se preguntó */
   function suyos() {
     const t = dichoN(), todos = /\b(tod[oa]s?|amb[oa]s|l[oa]s (dos|tres|cuatro))\b/.test(t), otro = todos ? [] : sinResp.filter(id => porEnvia.some(x => x.ref === id && x.ref !== x.en)); if (otro.length && otro.length < sinResp.length) { const v = sinResp.filter(id => !otro.includes(id)); v.forEach(id => sinResp.splice(sinResp.indexOf(id), 1)); return v; } /* quien recibe no firma por quien envió */
     if (sinResp.length < 2 || SOY.test(t) || todos) return sinResp.splice(0);
-    const v = HIZO.find(x => x[0].test(t) && sinResp.some(id => x[1].includes(clase(id)))), c = v ? v[1] : [clase(sinResp[sinResp.length - 1])], si = sinResp.filter(id => c.includes(clase(id))); si.forEach(id => sinResp.splice(sinResp.indexOf(id), 1)); return si;
+    const v = HIZO.find(x => x[0].test(t) && sinResp.some(id => x[1].includes(clase(id)))); if (!v && unaFrase()) return sinResp.splice(0); const c = v ? v[1] : [clase(sinResp[sinResp.length - 1])], si = sinResp.filter(id => c.includes(clase(id))); si.forEach(id => sinResp.splice(sinResp.indexOf(id), 1)); return si;
   }
   /* «¿Quién lo envió y quién lo recibe?», o solo lo que falta */
   const esperaEnvia = ev => { if (ev.directo && !ev.resp || ev.tipo === "entrada" && !ev.prov && !ctx.autor) porEnvia = porEnvia.filter(x => x.compra && sinResp.includes(x.en)).concat({ ref: ev.id, en: ev.id, compra: ev.tipo === "entrada" }); };
@@ -148,12 +152,12 @@ export function crearHerramientas(ctx) {
   const presentado = () => apartado && A() - tAparte < 90000 ? apartado : "";
   function quien(a) { return firma(a.responsable) || presentado() || (ctx.autor ? ctx.autor() : "") || ""; }
   /* Un nombre que nadie ha usado puede ser alguien nuevo o el oído que falló («Maciel» por Marcela): se confirma una sola vez */
-  const oral = () => /^(voz|texto)$/.test(ctx.fuente || ""), conocida = n => !oral() || !(ctx.cfg.personas || []).length || (n === nombreNuevo && !(nuevoDe.d && nuevoDe.d === dichoN() && A() - nuevoDe.t < 2500) && A() - nuevoDe.t < 120000) /* con la misma frase no se confirma solo, y mucho después tampoco */ || ctx.cfg.personas.some(p => p.n === n) || ctx.eventos().some(e => e.resp === n);
+  const oral = () => /^(voz|texto)$/.test(ctx.fuente || ""), conocida = n => !oral() || !(ctx.cfg.personas || []).length || (n === nombreNuevo && nuevoDe.preg === n && !(nuevoDe.d && nuevoDe.d === dichoN() && A() - nuevoDe.t < 2500) && A() - nuevoDe.t < 120000) /* con la misma frase no se confirma solo, y mucho después tampoco */ || ctx.cfg.personas.some(p => p.n === n) || ctx.eventos().some(e => e.resp === n);
   /* A quién del equipo se parece más lo que se oyó, solo o con lo que se dice delante: «Vuela, abril» es «fue la Abri» */
   const DELANTE = ["", "es", "fue", "soy", "la", "el", "con", "es la", "es el", "fue la", "fue el", "soy la", "soy el"].map(x => x.replace(/ /g, ""));
   function parecido(...xs) { return cercano(xs); }
   /* estricto: lo que se oyó no es un nombre; solo se propone a alguien si de verdad suena parecido */
-  const sordo = x => suenaA(x).replace(/d/g, "t").replace(/g/g, "k").replace(/b/g, "p"); /* con ruido, «Judi» suena a «Cuti» */
+  const sordo = x => suenaA(x).replace(/d/g, "t").replace(/g/g, "k").replace(/b/g, "p"); /* con ruido, la «d» se oye «t» y la «b», «p» */
   function cercano(xs, estricto) {
     const junto = x => norm(x).replace(/ /g, ""), oidos = xs.map(x => norm(x).split(" ").length <= 4 ? junto(x) : "").filter(Boolean); let m = "", c0 = 9;
     (ctx.cfg.personas || []).forEach(p => [p.n.split(" ")[0], ...(p.ap || [])].forEach((z, k) => { const f = junto(z), tope = k || estricto ? Math.floor(f.length / 3) + 0.4 : Math.max(2, Math.floor(f.length / 2)); DELANTE.forEach(pre => { const g = pre + f; if (pre && g.length < 5) return; oidos.forEach(t => { const d = Math.min(distancia(g, t, 4), distancia(suenaA(g), suenaA(t), 4), distancia(sordo(g), sordo(t), 4) + 0.4); if (pre ? d / Math.max(g.length, t.length) > 0.26 : d > tope) return; const c = d + (pre ? 0.5 : 0); if (c < c0) { c0 = c; m = p.n; } }); }); })); return m;
@@ -164,18 +168,21 @@ export function crearHerramientas(ctx) {
   const NOMBRES = new Set(("abel abigail abraham adela adrian adriana agustin alan alba alberto alejandra alejandro alex alexander alexandra alexis alfonso alfredo alicia alisson alma alonso alvaro amalia amanda amelia america amparo ana anabel anahi andrea andres angel angela angelica angelo angie anita antonella antonio ariana ariel armando arturo augusto aurora axel azucena barbara beatriz belen benjamin bernarda bernardo betty bianca blanca bolivar boris brayan brenda bruno bryan byron camila camilo carla carlos carlota carmen carolina catalina cecilia celia cesar christian cinthia clara claudia clemente consuelo cristian cristina cristobal dalia damaris damian daniel daniela dario dayana debora delia denis dennis diana dianela diego dolores domenica doris edgar edison edith eduardo edwin efrain elena elias elisa elizabeth elsa elvira emilia emilio emily emma enrique erica erick erika ernesto esteban estefania estela ester esther eugenia eva evelin evelyn fabian fabiola fabricio fanny fatima fausto federico felipe felix fernanda fernando flor francisco franklin gabriel gabriela galo genesis geovanna geovanny gerardo german gilberto gina giovanni gisela gladys gloria gonzalo grace graciela gregorio guadalupe guido guillermo gustavo hector helen henry hernan homero hugo ignacio ines ingrid irene iris isaac isabel isaias ismael israel ivan ivonne jacinto jacqueline jaime janeth javier jean jefferson jennifer jenny jeremy jessica jesus jhon jhonatan jimena joaquin joel johana john johnny jonathan jordan jorge jose josefina joselyn josue juan juana judith julia julian juliana julio karen karina karla katherine keila kelly kenia kevin klever laura leandro lenin leo leonardo leonel leonor leslie leticia lidia liliana lizbeth lorena lorenzo lourdes lucas lucia luciana luis luisa luz lady magdalena maite manuel manuela marcela marcelo marcia marco marcos margarita maria mariana maribel mario marisol maritza marlene marta martha martin martina mateo matias maura mauricio maximo mayra mercedes mia miguel milena milton miriam misael moises monica monserrath nancy naomi narcisa natalia nathaly nelson nestor nicolas nicole nieves noemi nora norma olga oliver omar orlando oscar oswaldo pablo pamela paola patricia patricio paul paula paulina pedro pilar priscila rafael ramiro ramon raquel raul rebeca rene ricardo rita robert roberto rocio rodrigo roger rolando romina ronald rosa rosalia rosario roxana ruben ruth salome salvador samanta samantha samuel sandra santiago sara sarahi saul sebastian segundo sergio silvia simon sofia soledad sonia stefania stefany steven susana tamara tania tatiana teodoro teresa thais tomas ulises valentina valeria vanessa veronica vicente victoria vilma vinicio violeta viviana walter wendy wilson william ximena yadira yajaira yamileth yesenia yolanda yuleisy zoila").split(" "));
   /* «más allá» es algo que se dice y que suena a Marcela: se propone con más libertad que una palabra que no existe («Teori») */
   const raro = n => !esNombre(n) && !NO_ES.test(norm(n)), esNombre = n => { const t = norm(n); return !NO_ES.test(t) && NOMBRES.has(t.split(" ")[0]); };
-  function dudaNombre(n) { const m = cercano([n, dichoN()], raro(n)); if (!esNombre(n)) return m ? `¿Dijiste ${m}?` : "No te entendí el nombre. ¿Cómo se llama?"; return `No tengo a ${n} en el equipo. ¿Dijiste ${n}${m ? " o " + m : ", o quién es"}?`; }
+  const deCostumbre = () => ctx.lugar && ctx.lugar() ? F.habitual(ctx.lugar(), [F.loMando().n].filter(Boolean)) : "", propuesta = n => esNombre(n) ? "" : cercano([n, dichoN()], raro(n)) || porComienzo(n) || deCostumbre();
+  /* «El Marqués» por «Marcela»: no se parece lo bastante, pero en el equipo solo una persona empieza así. Es para preguntar, no para anotar */
+  function porComienzo(n) { const w = suenaA(norm(n).split(" ").filter(x => !/^(el|la|los|las|es|soy|fue|yo|con|eh|don|dona)$/.test(x)).pop() || ""); if (w.length < 3 || NO_ES.test(norm(n))) return ""; const v = (ctx.cfg.personas || []).filter(p => [p.n.split(" ")[0], ...(p.ap || [])].some(z => { const f = suenaA(norm(z)); return f.length > 2 && f.slice(0, 2) === w.slice(0, 2) && Math.abs(f.length - w.length) <= 2; })); return v.length === 1 ? v[0].n : ""; }
+  function dudaNombre(n) { nuevoDe.preg = n; /* solo vale confirmarlo si de verdad se preguntó por ese nombre */ const m = cercano([n, dichoN()], raro(n)); if (!esNombre(n)) { const c = m ? "" : porComienzo(n), h = m || c ? "" : deCostumbre(); if (c) return `¿Dijiste ${c}?`; return m ? `¿Dijiste ${m}?` : `No te entendí el nombre. ${h ? `¿Es ${h}?` : "¿Cómo se llama?"}`; } return `No tengo a ${n} en el equipo. ¿Dijiste ${n}${m ? " o " + m : ", o quién es"}?`; }
   const SOY = /\b(soy|habla|me llamo|mi nombre es)\b/, dichoN = () => norm(ctx.dicho ? ctx.dicho() : "");
   /* n0 = cuántos registros estaban sin nombre antes de esta llamada. Si quedó uno de antes, la pregunta los junta. */
   function pedirResp(r, n0, q) {
-    const nuevos = sinResp.length - n0; if (!sinResp.length) return r;
+    const nuevos = sinResp.length - n0; if (!sinResp.length) return r; if (oral() && nuevos > 0) sinResp.slice(-nuevos).forEach(id => fraseDe.set(id, dichoN()));
     if (nuevos <= 0) { /* este ya tiene nombre, pero el anterior no: «soy Ana» contesta por los dos; «lo lleva Saúl», solo por este */
       if (SOY.test(dichoN())) { ponerResp(sinResp.splice(0), ultimoResp); return r; }
       r.falta = "responsable"; r.pregunta = anterior(); return r;
     }
-    if (dudaN && !esNombre(dudaN)) r.propone = cercano([dudaN, dichoN()], raro(dudaN));
+    if (dudaN && !esNombre(dudaN)) r.propone = propuesta(dudaN);
     const k = clase(sinResp[sinResp.length - 1]), todo = k === "envio" ? "¿Quién envía todo eso?" : k === "entrada" || k === "llegada" ? (porEnvia.length ? "¿Quién entrega y quién recibe todo eso?" : "¿Quién recibe todo eso?") : k === "pedido" ? "¿Quién pide todo eso?" : "¿Quién es el responsable de todo eso?";
-    r.falta = "responsable"; r.pregunta = dudaN ? dudaNombre(dudaN) : n0 > 0 ? (sinResp.some(id => clase(id) !== k) ? q || "¿Quién es el responsable de esto último?" : todo) : q || "¿Quién es el responsable?"; dudaN = ""; return r;
+    r.falta = "responsable"; r.pregunta = dudaN ? dudaNombre(dudaN) : n0 > 0 ? (sinResp.some(id => clase(id) !== k) ? unaFrase() ? "¿Quién es el responsable de todo eso?" : q || "¿Quién es el responsable de esto último?" : todo) : q || "¿Quién es el responsable?"; dudaN = ""; return r;
   }
   function ponerResp(ids, n, obs) { const evs = ctx.eventos(), t = A(); ids = [...new Set(ids)].filter(id => evs.some(e => e.id === id || "auto_" + e.id === id)); if (ids.length) { ctx.guardar(ids.map(ref => { const e = evs.find(x => x.id === ref) || { tipo: "auto" }, d = { id: nuevoId(t), t, tipo: "dato", ref, [e.tipo === "envio" && e.directo && !e.recibe ? "recibe" : "resp"]: n, fuente: ctx.fuente || "pantalla" }; if (obs) d.obs = CAP(String(obs).trim()).slice(0, 300); if (e.tipo === "anula") { d.de = e.ref; const x = evs.find(y => y.corrige === e.ref); if (x) d.nuevo = x.id; /* la hoja anota quién lo cambió en las filas de antes y en las nuevas */ } if (e.tipo === "conteo") conteoDe = { l: e.en, n, t }; return d; })); memo = null; tResp = t; } ultimoResp = n; return ids.length; }
   /* ── Quién envía y quién recibe ── Cada entrega deja constancia de las dos personas (pedido del dueño, 24-dic-2026). Al salir se pregunta quién lo envía;
@@ -210,7 +217,9 @@ export function crearHerramientas(ctx) {
   function ponerEnvia(n, ids) {
     const t = A(), evs = ctx.eventos(), st = est(), dat = []; (ids || (porEnvia.length ? porEnvia.map(x => x.en) : [ctx.ultimo])).filter(Boolean).forEach(id => {
       const au = String(id).startsWith("auto_"), e = au ? { tipo: "recepcion", ref: id.slice(5) } : evs.find(x => x.id === id), m = st.movs.find(x => x.id === id), z = (m && m.ev) || e, tr = (m && m.envio) || {}; if (!e) return;
-      if (e.tipo === "recepcion") { if (tr.resp !== n && z.entrega !== n) dat.push(tr.resp ? { ref: id, k: "entrega" } : { ref: e.ref, k: "resp" }); }
+      /* el nombre de quien lo envió, dicho al recibir, se puede corregir ahí mismo; el que firmó al salir no se toca */
+      const alLlegar = e.tipo === "recepcion" && !!tr.resp && !z.entrega && (x => !!x && x.t >= e.t)(evs.filter(x => x.tipo === "dato" && x.ref === e.ref && x.resp).pop());
+      if (e.tipo === "recepcion") { if (tr.resp !== n && z.entrega !== n) dat.push(tr.resp && !alLlegar ? { ref: id, k: "entrega" } : { ref: e.ref, k: "resp" }); }
       else if (e.tipo === "entrada") { if (z.prov !== n && z.entrega !== n) dat.push({ ref: id, k: z.prov ? "entrega" : "prov" }); }
       else if (e.tipo === "envio" && e.directo && !z.resp) dat.push({ ref: id, k: "resp" });
     }); porEnvia = []; if (!dat.length) return 0;
@@ -294,6 +303,8 @@ export function crearHerramientas(ctx) {
   }
   /* los productos que se nombran enteros en lo que se oyó */
   const nombrados = () => { est(); const con = new Set(dichoN().split(" ").map(singular)); return [...new Set(memo.idx.filter(r => r.f.length > 3 && r.t.every(w => con.has(w))).map(r => r.id))]; };
+  /* pidieron borrar algo, o dijeron que estaba mal */
+  const QUITA = /\b(borr|anul|elimin|quit|cancel|desha[cz]|olvid|descart|retir)[a-z]*\b/, QUITAR = /\b(borr|anul|elimin|quit|cancel|desha[cz]|olvid|descart|retir|equivo|error|falsa)[a-z]*\b|\b(no|mal|nada)\b/;
   const SECORRIGE = /\b(no|era|eran|fue|fueron|son|digo|perdon|mejor|corrig[a-z]*|cambia[a-z]*|equivo[a-z]*|sino|solo|en vez|en lugar)\b/, SUMA = /\b(tambien|ademas|agreg[a-z]*|anad[a-z]*|sum[ae][a-z]*|falt[a-z]*|otr[oa]s?|mas)\b|^y\b/;
   /* «¿2 huevos más, o corrijo lo de antes?» … «sí, son más»: se anotan esos 2 y no se toca lo anterior, aunque el agente quiera corregir a 3 */
   const sonMas = () => porSumar && oral() && A() - porSumar.t < 3 * MIN && /\b(mas|otr[oa]s?|aparte|nuev[oa]s?|adicional(es)?|ademas|tambien)\b/.test(dichoN()) && !/\b(corrig[a-z]*|correg[a-z]*|cambia[a-z]*|eran?)\b/.test(dichoN());
@@ -323,6 +334,7 @@ export function crearHerramientas(ctx) {
     av.forEach(x => { const p = x.p && P(x.p);
       if (x.tipo === "no_alcanza") t.push(`${CAP(H(x.l).en)} ${x.hay > 0.0005 ? "solo tengo " + cuanto(p, x.hay) + " de " + nom(p) : "ya no me consta que haya " + nom(p)}`);
       else if (x.tipo === "mucho") t.push(`${txts(ev.items.filter(i => i.p === x.p))} es mucho más de lo normal`);
+      else if (x.tipo === "precio") t.push(`${plata(x.hoy)} es raro: la última vez ${txts(ev.items.filter(i => i.p === x.p))} costaron ${plata(x.era)}`.replace(/(la última vez 1 .*?) costaron/, "$1 costó"));
       else if (x.tipo === "repetido") t.push(`Eso mismo ya se registró a las ${horaDe(x.t)}${x.resp ? " con " + x.resp : ""}`); });
     return t;
   }
@@ -386,7 +398,9 @@ export function crearHerramientas(ctx) {
           const q = ev.resp && ev.resp !== e.resp ? ev.resp : ""; if (Object.keys(d).length) return F.corregir(Object.assign({ que: "completar", id: va.id, responsable: q || undefined }, d)); if (q && !e.resp) return F.responsable({ nombre: q, id: va.id }); }
       }
       if (tipo === "entrada" && !a.confirmado && !a.proveedor) { const tr = st.transito.find(x => x.a === para && x.queda.some(q => items.some(i => i.p === q.p))); if (tr) return mal(`Hay un envío en camino: ${resumenEnvio(tr)}. ¿Es ese el que llegó, o es una compra nueva?`, { requiere: "confirmar", pista: "Si es el envío, usa recibir. Si es una compra, repite registrar con confirmado=true." }); }
-      const av = revisar(ev, st, ctx.cfg).filter(x => x.tipo !== "sin_conteo" && !(tipo === "pedido"));
+      const av = revisar(ev, st, ctx.cfg).filter(x => x.tipo !== "sin_conteo" && (tipo !== "pedido" || x.tipo === "repetido" && oral() && st.pedidos.some(p => p.id === x.ref)));
+      /* el agente anotó lo mismo dos veces por la misma frase (primero con despachar y después con registrar): ya está, no es otro */
+      const doble = oral() && !a.confirmado && dichoN() && av.find(x => x.tipo === "repetido" && fraseDe.get(x.ref) === dichoN()); if (doble) { const m = st.movs.find(x => x.id === doble.ref), r = { ok: true, id: doble.ref, decir: `Listo: ${F.describir(m, true)}${nombre(m.ev.resp)}.` }; if (sinResp.includes(doble.ref)) { r.falta = "responsable"; r.pregunta = pregDe(m.ev) || "¿Quién es el responsable?"; } return r; }
       if (av.length && !a.confirmado) { const igual = av.find(x => x.tipo === "repetido"); aMedias = { a, no: [], t: A(), igual: igual && igual.ref }; return mal(`${lista(avisosTxt(av, ev))}. ¿Igual registro ${txts(items)}?`, { requiere: "confirmar", avisos: av }); }
       if (av.length) ev.avisos = av.map(x => x.tipo + (x.p ? ":" + x.p : ""));
       if (compra) poner({ t: t - 1, tipo: "entrada", a: de, items: compra, resp: ev.resp });
@@ -560,12 +574,24 @@ export function crearHerramientas(ctx) {
       const pid = (a.items || []).map(i => buscarProducto(memo.idx, i.producto || "")).filter(r => r && r.id).flatMap(r => [r.id, EN_CRUDO[r.id]]).filter(Boolean), tiene = x => (x.ev.items || []).some(i => pid.includes(i.p));
       /* «borra lo de las servilletas»: el registro que las tiene, no lo último que se anotó. Si ahí había más cosas, solo se quitan ellas */
       if (oral() && !a.id && (a.anular || /anul|borr|elimin|deshac|quit/.test(norm(a.que || "")))) {
-        const N = [...new Set(pid.length ? pid : nombrados().flatMap(p => [p, EN_CRUDO[p]]).filter(Boolean))], con2 = x => (x.ev.items || []).some(i => N.includes(i.p)), ya = a.confirmado && porBorrar && A() - porBorrar.t < 3 * MIN && st.movs.find(x => x.id === porBorrar.id);
-        if (ya) m = ya; else if (N.length && !con2(m)) { const otro = st.movs.filter(x => sirve(x) && A() - x.t < 12 * 3600000 && con2(x)).pop(); if (!otro) { porBorrar = { id: m.id, t: A() }; return mal(`No encuentro nada reciente de ${lista([...new Set(N.filter(p => !Object.values(EN_CRUDO).includes(p) || N.length === 1).map(p => nom(P(p))))].slice(0, 2))}. Lo último fue: ${F.describir(m, true)}. ¿Borro eso?`, { requiere: "confirmar", pista: "Si dice que sí, repite corregir con que=anular y confirmado=true." }); } m = otro; }
-        if (!ya && N.length && con2(m) && m.ev.items.some(i => !N.includes(i.p)) && !/\b(todo|envio|registro|pedido|movimiento|entrada|compra)\b/.test(dichoN())) a = Object.assign({}, a, { que: "cambiar", anular: undefined, items: m.ev.items.filter(i => N.includes(i.p)).map(i => ({ producto: i.p, cantidad: 0 })) });
-        porBorrar = { id: m.id, t: A() };
-        /* nadie dijo «borra», «quita» ni «me equivoqué»: antes de borrar se pregunta */
-        if (!a.confirmado && dichoN() && !/\b(borr|anul|elimin|quit|cancel|desha[cz]|olvid|equivo|error|falsa)[a-z]*\b|\b(no|mal|nada)\b/.test(dichoN())) return mal(`¿Borro esto: ${F.describir(m, true)}?`, { requiere: "confirmar", pista: "Si dice que sí, repite corregir con que=anular y confirmado=true." });
+        const ya = a.confirmado && porBorrar && A() - porBorrar.t < 3 * MIN && st.movs.find(x => x.id === porBorrar.id), N = ya && porBorrar.parte || [...new Set(pid.length ? pid : nombrados().flatMap(p => [p, EN_CRUDO[p]]).filter(Boolean))], con2 = x => (x.ev.items || []).some(i => N.includes(i.p));
+        /* un «sí» solo vale para lo que se preguntó: sin pregunta antes, no hay nada confirmado */
+        if (a.confirmado && !ya) a = Object.assign({}, a, { confirmado: false });
+        /* por voz se borra lo de esta conversación o lo de este lugar; lo de otro lugar, solo si lo nombran */
+        const aqui = ctx.lugar ? ctx.lugar() : null, lug = x => [x.ev.en, x.ev.de, x.ev.a, x.envio && x.envio.de, x.envio && x.envio.a].filter(Boolean), dichoL = l => { const x = L(l), t = " " + dichoN() + " "; return !!x && [x.n, ...(x.sin || [])].some(f => { const w = norm(f).replace(/^(la|el|los|las) /, ""); return w.length > 2 && t.includes(" " + w + " "); }); };
+        const mio = x => !aqui || !lug(x).length || deEsta.has(x.id) || lug(x).some(l => l === aqui || dichoL(l)), deAqui = () => st.movs.filter(x => sirve(x) && A() - x.t < 12 * 3600000 && mio(x)).sort((x, y) => (x.ev.creado || x.t) - (y.ev.creado || y.t));
+        if (!ya && !mio(m)) { m = deAqui().pop(); if (!m) return mal("No encuentro nada reciente de aquí para borrar. ¿Qué quieres borrar?"); }
+        if (ya) m = ya; else if (N.length && !con2(m)) { const otro = deAqui().filter(con2).pop(); if (!otro) { porBorrar = { id: m.id, t: A() }; return mal(`No encuentro nada reciente de ${lista([...new Set(N.filter(p => !Object.values(EN_CRUDO).includes(p) || N.length === 1).map(p => nom(P(p))))].slice(0, 2))}. Lo último fue: ${F.describir(m, true)}. ¿Borro eso?`, { requiere: "confirmar", pista: "Si dice que sí, repite corregir con que=anular y confirmado=true." }); } m = otro; }
+        /* ya se borró algo hace un momento y vuelven a decir «bórralo»: lo que sigue es otra cosa, de antes. Se pregunta */
+        const antesD = ctx.eventos().filter(x => A() - (x.creado || x.t) < 3 * MIN && x.tipo !== "dato").sort((x, y) => (x.creado || x.t) - (y.creado || y.t)).pop(); if (!ya && !N.length && antesD && antesD.tipo === "anula" && !ctx.eventos().some(x => x.corrige === antesD.ref)) { porBorrar = { id: m.id, t: A(), parte: null }; return mal(`¿Borro también esto: ${F.describir(m, true)}?`, { requiere: "confirmar", pista: "Si dice que sí, repite corregir con que=anular y confirmado=true." }); }
+        const parte = ya ? !!porBorrar.parte : N.length > 0 && con2(m) && m.ev.items.some(i => !N.includes(i.p)) && !/\b(todo|envio|registro|pedido|movimiento|entrada|compra)\b/.test(dichoN()), suyos1 = parte ? m.ev.items.filter(i => N.includes(i.p)) : [];
+        if (parte) a = Object.assign({}, a, { que: "cambiar", anular: undefined, items: suyos1.map(i => ({ producto: i.p, cantidad: 0 })), quita: true });
+        /* nadie dijo «borra», «quita» ni «me equivoqué»: antes de borrar se pregunta, y solo por lo que se acaba de anotar aquí. Lo de otro momento no se ofrece borrar */
+        if (!a.confirmado && dichoN() && !QUITAR.test(dichoN()) && a.pedido !== true) {
+          if (!deEsta.has(m.id) && !(m.id === ctx.ultimo && A() - (m.ev.creado || m.t) < 3 * MIN)) { porBorrar = null; return mal("No te entendí bien. ¿Qué anoto?", { requiere: "aclarar", pista: "Nadie pidió borrar nada. Cuando digan qué pasó, usa registrar, contar o recibir." }); }
+          porBorrar = { id: m.id, t: A(), parte: parte ? N : null }; return mal(parte ? `¿Quito ${lista([...new Set(suyos1.map(i => nom(P(i.p))))])} de esto: ${F.describir(m, true)}?` : `¿Borro esto: ${F.describir(m, true)}?`, { requiere: "confirmar", pista: "Si dice que sí, repite corregir con que=anular y confirmado=true." });
+        }
+        porBorrar = { id: m.id, t: A(), parte: parte ? N : null };
       }
       /* lo de esta conversación, o lo último de este equipo si fue hace un momento */
       const suyo = deEsta.has(m.id) || (m.id === ctx.ultimo && (!oral() || (A() - (m.ev.creado || m.t) < 3 * MIN && (!pid.length || tiene(m)))));
@@ -573,7 +599,7 @@ export function crearHerramientas(ctx) {
       const cero = (a0.items || []).filter(i => numero(i.cantidad) === 0).map(i => buscarProducto(memo.idx, i.producto || "")), ajena = oral() && !a.confirmado && cero.length > 0 && !tiene(m) && !cero.some(r => r && r.id && (m.ev.items || []).some(i => [r.id, EN_CRUDO[r.id]].includes(i.p)));
       /* «no, eran doce», y el agente pone un producto que no está en ese registro ni se nombró: habla de otra cosa */
       const con = new Set(dichoN().split(" ").map(singular)), nombro = () => memo.idx.some(r => pid.includes(r.id) && r.t.every(w => con.has(w))), otraCosa = oral() && !!dichoN() && !a.confirmado && !cero.length && (m.ev.items || []).length === 1 && pid.length > 0 && !tiene(m) && !nombro() && !(a.items || []).some(i => (m.ev.items || []).some(z => [z.n, z.q].includes(numero(i.cantidad))));
-      if (!a.id && (ajena || otraCosa || !suyo && pid.length && !tiene(m))) { const otro = st.movs.filter(x => sirve(x) && A() - x.t < 12 * 3600000 && tiene(x)).pop(); if (a.confirmado && otro) m = otro; else { const T = renglones(a.items, { cero: true }).items, t1 = uno(T); return mal(`¿${T.length ? CAP(txts(T)) + ": " : ""}${t1 ? "llegó, salió o se dañó" : "llegaron, salieron o se dañaron"}?${otro ? ` ¿O corrijo lo de las ${horaDe(otro.t)}?` : ""}`, { requiere: "aclarar", pista: "Cuando digan qué pasó, usa registrar con esos productos. Solo si dicen que es una corrección, repite corregir con confirmado=true." }); } }
+      if (!a.id && (ajena || otraCosa || !suyo && pid.length && !tiene(m))) { const otro = st.movs.filter(x => sirve(x) && A() - x.t < 12 * 3600000 && tiene(x)).pop(); if (a.confirmado && otro) m = otro; else { const T = renglones(a.items, { cero: true }).items, t1 = uno(T); if (T.length && T.every(i => !(i.q > 0))) return mal(`Lo último fue: ${F.describir(m, true)}. Ahí no hay ${lista([...new Set(T.map(i => nom(P(i.p))))])}. ¿Qué corrijo?`, { requiere: "aclarar", pista: "Cuando lo digan, usa corregir con el producto y la cantidad correctos." }); return mal(`¿${T.length ? CAP(txts(T)) + ": " : ""}${t1 ? "llegó, salió o se dañó" : "llegaron, salieron o se dañaron"}?${otro ? ` ¿O corrijo lo de las ${horaDe(otro.t)}?` : ""}`, { requiere: "aclarar", pista: "Cuando digan qué pasó, usa registrar con esos productos. Solo si dicen que es una corrección, repite corregir con confirmado=true." }); } }
       /* si no lo registró este equipo hace un momento, se confirma cuál es: nadie anula por error lo de otro lugar */
       if (!a.id && !suyo && !a.confirmado) return mal(`Lo último registrado es de las ${horaDe(m.t)}: ${F.describir(m, true)}. ¿Es ese?`.replace(/^Lo último registrado/, m === ultima ? "$&" : "Eso"), { requiere: "confirmar", pista: "Si dice que sí, repite corregir con confirmado=true." });
       /* «se dañaron dos huevos», después de «se dañó un huevo» y sin decir «no» ni «eran»: pueden ser otros. Se pregunta */
@@ -611,8 +637,10 @@ export function crearHerramientas(ctx) {
         const ajeno = oral() && !a.id && !a.agregar && !a.confirmado && !SUMA.test(dichoN()) ? rr.items.find(i => i.q > 0 && !n.items.some(x => x.p === i.p) && cambiado(n.items, rr.items, i) < 0) : null; if (ajeno) return mal(`En ese registro no hay ${nom(P(ajeno.p))}: ${F.describir(m, true)}. ¿${CAP(txt(ajeno))} se agrega ahí, o es otra cosa?`, { requiere: "aclarar", pista: "Si se agrega ahí, repite corregir con agregar=true. Si es otra cosa, usa registrar." });
         rr.items.forEach(i => { if (i.costo) return; const k = n.items.find(x => x.p === i.p) || (n.items.length === 1 ? n.items[0] : null); if (k && k.costo && i.q > 0) i.costo = k.costo; }); /* se equivocaron en cuántos eran o en qué era, no en lo que se pagó */
         const conO = i => { delete i.trae; if (n.tipo === "preparacion" && !(ctx.cfg.preps || {})[i.p] && !P(i.p).prep) { const k = n.items.find(x => x.p === i.p); i.o = (k ? k.o : n.items.length === 1 ? n.items[0].o : undefined) || "hay"; } return i; };
-        if (a.reemplaza) n.items = rr.items.filter(i => i.q > 0).map(i => { const k = n.items.find(x => x.p === i.p); if (k && k.nota && !i.nota) i.nota = k.nota; return conO(i); });
-        else rr.items.forEach(i => { conO(i); const k = n.items.findIndex(x => x.p === i.p), otro = k < 0 && i.q > 0 && !a.agregar ? cambiado(n.items, rr.items, i) : -1; const era = n.items[k >= 0 ? k : otro]; if (era && era.nota && !i.nota && i.q > 0) i.nota = era.nota; /* cambia cuántos, no cómo iban */ if (k >= 0) { if (i.q > 0) n.items[k] = i; else n.items.splice(k, 1); } else if (otro >= 0) n.items[otro] = i; else if (i.q > 0) n.items.push(i); });
+        /* «no, de crema no hay nada»: en un conteo, cero es lo que se contó y queda en cero; solo se saca de la lista si piden quitarlo o si era otro producto */
+        const cero0 = n.tipo === "conteo" && !a.quita && !(oral() && QUITA.test(dichoN())) && (!!a.reemplaza || !rr.items.some(i => i.q > 0 && !n.items.some(x => x.p === i.p))), queda = i => i.q > 0 || cero0;
+        if (a.reemplaza) n.items = rr.items.filter(queda).map(i => { const k = n.items.find(x => x.p === i.p); if (k && k.nota && !i.nota) i.nota = k.nota; return conO(i); });
+        else rr.items.forEach(i => { conO(i); const k = n.items.findIndex(x => x.p === i.p), otro = k < 0 && i.q > 0 && !a.agregar ? cambiado(n.items, rr.items, i) : -1; const era = n.items[k >= 0 ? k : otro]; if (era && era.nota && !i.nota && i.q > 0) i.nota = era.nota; /* cambia cuántos, no cómo iban */ if (k >= 0) { if (queda(i)) n.items[k] = i; else n.items.splice(k, 1); } else if (otro >= 0) n.items[otro] = i; else if (queda(i)) n.items.push(i); });
         if (n.tipo === "preparacion") { n.usa = []; n.items.forEach(i => { const r = (ctx.cfg.preps || {})[i.p]; if (r) Object.keys(r.usa).forEach(k => n.usa.push({ p: k, q: r3(r.usa[k] * i.q / r.sale) })); }); }
       } else if (!lugares.de && !lugares.a && !a.observacion && !dato) return mal(`¿Qué corrijo de «${F.describir(m, true)}»?`);
       /* «eso fue ayer»: un gasto o un cierre cambia de fecha; un movimiento, a la misma hora de ese día */
@@ -623,6 +651,7 @@ export function crearHerramientas(ctx) {
       if (n.items && !n.items.length) return F.corregir({ que: "anular", id: v.id, quien: a.quien, responsable: a.responsable, confirmado: true });
       /* si ya habían confirmado que llegó completo, la llegada se corrige junto con el envío: no vuelve a quedar en camino */
       if (a.reemplaza && !antesDecia(v, n) && (v.obs || "") === (n.obs || "") && (v.prov || "") === (n.prov || "") && (v.resp || "") === (n.resp || "")) return mal("No cambió nada: está igual que antes.");
+      if (oral() && !a.reemplaza && (a.items || []).length && !dato && !lugares.de && !lugares.a && !fue && !antesDecia(v, n) && mismas(v.items, n.items) && (v.obs || "") === (n.obs || "") && (v.resp || "") === (n.resp || "")) return pedirResp({ ok: true, id: v.id, decir: `Así está anotado: ${F.describir(m, true)}${nombre(v.resp)}.` }, sinResp.length && sinResp.includes(v.id) ? n0 : sinResp.length);
       const llego = hijos.length === 1 && n.tipo === "envio" && !hijos[0].ev.rechaza && mismas(hijos[0].ev.items, v.items) ? hijos[0].ev : null;
       hijos.forEach(h => anular(h.id, cambia, rot + " junto con su envío", true)); anular(v.id, cambia, rot, !falta); sueltos(v, n).forEach(p => poner({ t: A(), tipo: "producto", prod: { id: p.id, act: false } }, null, true)); poner(n, null, !enEsta);
       if (llego) { const h = JSON.parse(JSON.stringify(llego)); ["id", "n", "eq", "creado"].forEach(k => delete h[k]); poner(Object.assign(h, { ref: n.id, corrige: llego.id, items: n.items.map(i => ({ p: i.p, q: i.q, n: i.n, e: i.e })) }), null, true); ctx.ultimo = n.id; }
@@ -643,7 +672,7 @@ export function crearHerramientas(ctx) {
       const n = elMismo(dice) ? ultimoResp : persona(a.nombre || a.responsable || "");
       if (NADIE.test(dice) && sinResp.length) { sinResp.length = 0; porEnvia = []; return { ok: true, decir: "Queda sin responsable. Se puede completar en la pantalla, en «Por atender»." }; }
       if (!n) return mal(/^yo\b/.test(dice) ? "¿Cómo te llamas?" : "¿Cómo se llama el responsable?");
-      if (!conocida(n)) { ponNuevo(NO_ES.test(norm(n)) ? "" : n); return mal(dudaNombre(n), { propone: esNombre(n) ? "" : cercano([n, dichoN()], raro(n)), pista: "Llama otra vez a responsable con el nombre que confirmen." }); }
+      if (!conocida(n)) { ponNuevo(NO_ES.test(norm(n)) ? "" : n); return mal(dudaNombre(n), { propone: propuesta(n), pista: "Llama otra vez a responsable con el nombre que confirmen." }); }
       let ids = a.id ? String(a.id).split(",") : suyos();
       /* «no, era Luis»: cambia el nombre de lo que se acaba de registrar */
       if (!ids.length && ctx.ultimo && (a.cambiar || (deEsta.has(ctx.ultimo) && /\b(no|era|eran|fue|perdon|digo|cambia|corrige)\b/.test(dichoN())))) ids = [ctx.ultimo];
@@ -788,7 +817,7 @@ export function crearHerramientas(ctx) {
       switch (e.tipo) {
         case "entrada": return `${u1 ? "entró" : "entraron"} ${T} ${H(e.a).a}${e.prov ? ", de " + e.prov : ""}`;
         case "envio": return `${u1 ? "salió" : "salieron"} ${T} ${H(e.de).de} ${H(e.a).a}`;
-        case "recepcion": { const tr = m.envio; if (!tr) return "llegada sin envío"; if (e.rechaza) return `no se aceptó lo que venía ${H(tr.de).de} ${H(tr.a).a}`; const ll = (e.items || []).filter(i => i.q > 0 && P(i.p)); return `${e.auto ? "se dio por recibido" : ll.length && !uno(ll) ? "llegaron" : "llegó"} ${ll.length ? resumenItems(ll) : (e.items ? "nada" : "completo lo que venía " + H(tr.de).de)} ${H(tr.a).a}${m.faltan ? ` (falta ${resumenItems(m.faltan)})` : ""}`; }
+        case "recepcion": { const tr = m.envio; if (!tr) return "llegada sin envío"; if (e.rechaza) return `no se aceptó lo que venía ${H(tr.de).de} ${H(tr.a).a}`; const ll = (e.items || []).filter(i => i.q > 0 && P(i.p)); if (e.items && !ll.length && !e.auto) return `no llegó nada ${H(tr.a).a}${m.faltan ? ` (falta ${resumenItems(m.faltan)})` : ""}`; return `${e.auto ? "se dio por recibido" : ll.length && !uno(ll) ? "llegaron" : "llegó"} ${ll.length ? resumenItems(ll) : (e.items ? "nada" : "completo lo que venía " + H(tr.de).de)} ${H(tr.a).a}${m.faltan ? ` (falta ${resumenItems(m.faltan)})` : ""}`; }
         case "merma": return `se ${u1 ? "botó" : "botaron"} ${T} ${H(e.de).en}`; case "consumo": return `se ${u1 ? "gastó" : "gastaron"} ${T} ${H(e.de).en}`; case "venta": return `se ${u1 ? "vendió" : "vendieron"} ${T} ${H(e.de).en}`;
         case "preparacion": return `se ${u1 ? "preparó" : "prepararon"} ${T} ${H(e.en).en}${e.de && e.de !== e.en ? `, ${u1 ? "traído" : "traídos"} ${H(e.de).de}` : ""}`; case "conteo": return `${e.clase === "sobrante" ? "sobrante" : "conteo"} ${H(e.en).en}: ${T}`;
         case "pedido": return `${H(e.a).art} pide ${T} ${H(e.de).a}`; case "pedido_fin": return "pedido cerrado"; case "decision": return e.como === "vuelve" ? "lo que faltaba vuelve" : e.como === "llego" ? "lo que faltaba sí llegó" : "lo que faltaba se perdió";
@@ -808,7 +837,11 @@ export function crearHerramientas(ctx) {
   const registrar0 = F.registrar; F.registrar = a => { const antes = aMedias, r = registrar0(a); if (r.ok === false && aMedias === antes) F.pendiente(a); return r; };
   F.pendiente = a => { aMedias = oral() && (a.items || []).length ? { a, no: [], t: A() } : null; };
   F.sonMas = () => sonMas() ? porSumar.a : null;
-  F.faltaEnvia = () => porEnvia.length > 0; F.firmas = firmas; F.papeles = papeles; F.comoVino = i => (est(), comoVino(i));
+  F.faltaEnvia = () => porEnvia.length > 0; /* lo último es algo que llegó: tiene quien lo envió y quien lo recibe */ F.traeEnvia = () => { const m = est().movs.find(x => x.id === ctx.ultimo); return !!m && (m.tipo === "recepcion" || m.tipo === "entrada"); };
+  /* quién firma casi siempre en ese lugar (últimos 14 días): si el nombre no se entendió, se pregunta por esa persona */
+  F.habitual = (l, no = []) => { const c = new Map(); est().movs.forEach(m => { const n = m.ev.resp, donde = m.tipo === "envio" ? m.ev.de : m.tipo === "recepcion" ? (m.envio || {}).a : m.tipo === "pedido" || m.tipo === "entrada" ? m.ev.a : m.ev.en || m.ev.de; if (!n || donde !== l || A() - m.t > 14 * DIA || no.includes(n) || !(ctx.cfg.personas || []).some(p => p.n === n)) return; c.set(n, (c.get(n) || 0) + 1); }); const v = [...c].sort((x, y) => y[1] - x[1]), s = v.reduce((t, x) => t + x[1], 0); return v.length && v[0][1] >= 3 && v[0][1] / s >= 0.4 ? v[0][0] : ""; };
+  F.loMando = () => { const m = sinResp.length && est().movs.find(x => x.id === sinResp[sinResp.length - 1]); const n = m && m.tipo === "recepcion" && m.envio && !porEnvia.length ? m.envio.resp || "" : ""; return { n, p: n ? `¿${n} lo envió y ${m.ev.rechaza ? "es quien no lo acepta" : "también lo recibe"}?` : "" }; }; F.firmas = firmas; F.papeles = papeles; F.comoVino = i => (est(), comoVino(i));
+  F.pideBorrar = t => QUITAR.test(norm(t));
   F.nueva = () => { const q = sinResp.splice(0); porEnvia = []; deEsta.clear(); ultimoResp = ""; apartado = ""; conteoDe = null; nombreNuevo = ""; dudaN = ""; obsPend = ""; aMedias = null; porSumar = null; preguntoPor = ""; porBorrar = null; gastoSin = null; return q; };
   F.sinNombre = () => sinResp.slice(); F.ultimoResponsable = () => ultimoResp;
   return F;
