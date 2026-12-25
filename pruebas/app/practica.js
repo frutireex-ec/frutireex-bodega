@@ -15,11 +15,13 @@ export function diaDeEjemplo(cfg, ahora = Date.now()) {
     COMPRAS.filter(c => c[6] !== "no entró").forEach(c => antes(tarde(c[0], 9), { tipo: "entrada", a: "B", items: [Object.assign(it(c[1], c[6] > 0 ? c[6] : c[2], c[3]), { costo: r2(c[2] * c[4]) })], prov: c[5], total: r2(c[2] * c[4]), resp: q[0], fuente: c[0] % 2 ? "foto" : "voz" })); }
   ev(330, { tipo: "conteo", en: "B", items: todo(Object.assign({}, CONTEO_BODEGA, { frutilla: 90.7, banano: 80, mora: 6, huevos: 90, azucar: 25, coco: 3, mani: 4, granola: 5, tarro_godzilla: 24, cloro: 4, chamoy: 1.5 })), resp: q[0] });
   ev(318, { tipo: "conteo", en: "P", items: todo(HOY.P), resp: q[1] }); if (L.L1) ev(305, { tipo: "conteo", en: "L1", items: todo(HOY.L1), resp: q[2] }); if (L.L2) ev(300, { tipo: "conteo", en: "L2", items: todo(HOY.L2), resp: q[3] });
-  const a = ev(240, { tipo: "envio", de: "B", a: "P", items: [it("frutilla", 3, "balde"), it("leche", 1, "caja")], resp: q[0] }); ev(228, { tipo: "recepcion", ref: a, items: [it("frutilla", 3, "balde"), it("leche", 1, "caja")], resp: q[1] });
+  /* un registro corregido, para ver quién lo cambió y qué decía */
+  const a0 = ev(240, { tipo: "envio", de: "B", a: "P", items: [it("frutilla", 2, "balde"), it("leche", 1, "caja")], resp: q[0] }); ev(236, { tipo: "anula", ref: a0, resp: q[1], obs: "Corregido" });
+  const a = ev(240, { tipo: "envio", de: "B", a: "P", items: [it("frutilla", 3, "balde"), it("leche", 1, "caja")], resp: q[0], corrige: a0 }); ev(228, { tipo: "recepcion", ref: a, items: [it("frutilla", 3, "balde"), it("leche", 1, "caja")], resp: q[1] });
   ev(170, { tipo: "preparacion", en: "P", items: [it("crema_reex", 4)], usa: [{ p: "chantilly", q: 2 }, { p: "leche_polvo", q: 0.1 }], resp: q[1] }); ev(150, { tipo: "merma", de: "P", items: [it("durazno", 1, "lata")], resp: q[1], obs: "La lata vino golpeada" });
   if (L.L1) { const b = ev(120, { tipo: "envio", de: "P", a: "L1", items: [it("crema_reex", 3), it("choco_derretido", 1)], resp: q[1] }); ev(96, { tipo: "recepcion", ref: b, items: [it("crema_reex", 3), it("choco_derretido", 1)], resp: q[2] }); ev(22, { tipo: "pedido", de: "P", a: "L1", items: [it("crema_reex", 2), it("dulce_fresa", 1)], resp: q[2] }); }
   if (L.L2) { ev(35, { tipo: "envio", de: "B", a: "L2", items: [it("vaso9", 2, "paquete"), it("tapa", 2, "paquete")], resp: q[4] }); ev(9, { tipo: "envio", de: "P", a: "L2", items: [it("crema_reex", 2)], resp: q[4] }); }
-  ev(6, { tipo: "envio", de: "B", a: "P", items: [it("frutilla", 2, "balde")], resp: q[0] }); return evs;
+  ev(14, { tipo: "pedido", de: "B", a: "P", items: [it("durazno", 2, "lata")], resp: q[1] }); ev(6, { tipo: "envio", de: "B", a: "P", items: [it("frutilla", 2, "balde")], resp: q[0] }); return evs;
 }
 /* En práctica se puede hablar y leer fotos, pero nada se escribe en la hoja */
 export function sinEscribir(nube) { const pedir = nube.pedir, NO = { guardar: 1, inventario: 1, documento: 1, sembrar: 1, traer: 1 }; nube.pedir = (op, d, t) => NO[op] ? Promise.resolve({ ok: true, url: "", nuevos: [] }) : pedir(op, d, t); return nube; }

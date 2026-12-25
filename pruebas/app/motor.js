@@ -61,8 +61,9 @@ export function calcular(eventos, cfg, ahora = Date.now()) {
     else if (e.tipo === "envio") {
       const m = sumar(e.items); m.forEach((q, p) => mas(e.de, p, -q));
       if (e.directo) m.forEach((q, p) => mas(e.a, p, q));
-      else trans.set(e.id, { id: e.id, t: e.t, de: e.de, a: e.a, resp: e.resp || "", queda: m, items: e.items, obs: e.obs || "" });
-      if (e.ref && peds.has(e.ref)) { const pd = peds.get(e.ref); m.forEach((q, p) => { if (pd.queda.has(p)) { const r = r3(pd.queda.get(p) - q); if (r > EPS && !e.cierra) pd.queda.set(p, r); else pd.queda.delete(p); } }); pd.atendido = e.id; if (e.cierra || !pd.queda.size) pd.fin = "despachado"; }
+      else trans.set(e.id, { id: e.id, t: e.t, de: e.de, a: e.a, resp: e.resp || "", para: e.pq || "", queda: m, items: e.items, obs: e.obs || "" });
+      /* un envío puede atender varios pedidos del mismo lugar: se reparte en orden, sin contar dos veces lo mismo */
+      const resta = new Map(m); [e.ref, ...(e.refs || [])].filter(r => r && peds.has(r)).forEach(ref => { const pd = peds.get(ref); resta.forEach((q, p) => { if (!(q > EPS) || !pd.queda.has(p)) return; const hay = pd.queda.get(p), r = r3(hay - q); if (r > EPS && !e.cierra) pd.queda.set(p, r); else pd.queda.delete(p); resta.set(p, Math.max(0, r3(q - hay))); }); pd.atendido = e.id; if (e.cierra || !pd.queda.size) pd.fin = "despachado"; });
     }
     else if (e.tipo === "recepcion") {
       const tr = trans.get(e.ref);
@@ -123,7 +124,9 @@ export function calcular(eventos, cfg, ahora = Date.now()) {
   st.anulados = evs.filter(e => !vivo(e.id)).map(e => e.id);
   /* quién anuló o corrigió cada registro, y cuándo */
   st.anulo = {}; evs.forEach(e => { if (e.tipo === "anula" && e.ref && vivo(e.id)) st.anulo[e.ref] = { t: e.t, resp: (datos.get(e.id) || {}).resp || e.resp || "", obs: e.obs || "", id: e.id }; });
-  st.negativos = []; lug.forEach(l => Object.keys(st.stock[l]).forEach(p => { if (st.stock[l][p] < -EPS) st.negativos.push({ l, p, q: st.stock[l][p] }); }));
+  /* lo que alguien borró (lo corregido no cuenta: ahí está el registro nuevo). Se muestra con el nombre de quien lo borró. */
+  { const con = new Set(evs.filter(e => e.corrige && vivo(e.id)).map(e => e.corrige)), por = new Map(evs.map(e => [e.id, e])); st.borrados = evs.filter(e => e.tipo === "anula" && vivo(e.id) && por.has(e.ref) && !con.has(e.ref) && !/^(Corregido|Completado|Se volvió a cerrar)|junto con su envío$/.test(e.obs || "")).map(e => ({ id: e.id, t: e.t, resp: (datos.get(e.id) || {}).resp || e.resp || "", motivo: e.obs || "", ev: por.get(e.ref) })); }
+  st.datos = datos; st.negativos = []; lug.forEach(l => Object.keys(st.stock[l]).forEach(p => { if (st.stock[l][p] < -EPS) st.negativos.push({ l, p, q: st.stock[l][p] }); }));
   return st;
 }
 

@@ -34,10 +34,12 @@ export function crearParlante() {
     const b = ac.createBuffer(1, n, 24000); b.copyToChannel(f, 0); const src = ac.createBufferSource(); src.buffer = b; src.connect(gan); const t = Math.max(ac.currentTime + 0.04, sig); src.start(t); sig = t + b.duration; vivas.add(src); src.onended = () => { vivas.delete(src); if (!vivas.size && p.alCallar) p.alCallar(); };
   };
   p.cortar = () => { vivas.forEach(s => { s.onended = null; try { s.stop(); } catch (e) {} }); const habia = vivas.size; vivas.clear(); sig = 0; if (habia && p.alCallar) p.alCallar(); };
+  /* ¿se puede hablar ya? El navegador no deja sonar nada hasta que alguien toque la página */
+  p.despierto = () => !!ac && ac.state === "running";
   p.hablando = () => vivas.size > 0; p.falta = () => ac ? Math.max(0, sig - ac.currentTime) : 0;
   p.nivel = () => { if (!an || !vivas.size) return 0; const d = new Uint8Array(an.fftSize); an.getByteTimeDomainData(d); let s = 0; for (const v of d) s += ((v - 128) / 128) ** 2; return Math.sqrt(s / d.length); };
   p.fijarVolumen = v => { p.volumen = v; if (gan) gan.gain.value = v; };
   /* Sonidos cortos: abre («ta»), cierra, guarda, alerta */
-  p.sonido = tipo => { try { abrir(); const t = ac.currentTime, notas = { abre: [[660, 0], [990, 0.07]], cierra: [[740, 0], [494, 0.08]], guarda: [[880, 0]], alerta: [[520, 0], [520, 0.16], [520, 0.32]], piensa: [[392, 0, 0.35], [494, 0.14, 0.35]] }[tipo] || [[600, 0]]; notas.forEach(([f, d, k = 1]) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = "sine"; o.frequency.value = f; g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(0.16 * k * p.volumen, t + d + 0.012); g.gain.exponentialRampToValueAtTime(0.001, t + d + 0.13); o.connect(g); g.connect(ac.destination); o.start(t + d); o.stop(t + d + 0.15); }); } catch (e) {} };
+  p.sonido = tipo => { try { abrir(); const t = ac.currentTime, notas = { abre: [[660, 0], [990, 0.07]], cierra: [[740, 0], [494, 0.08]], guarda: [[880, 0]], alerta: [[520, 0], [520, 0.16], [520, 0.32]], piensa: [[392, 0, 0.35], [494, 0.14, 0.35]], llega: [[784, 0, 0.8], [1047, 0.12, 0.8]] }[tipo] || [[600, 0]]; notas.forEach(([f, d, k = 1]) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = "sine"; o.frequency.value = f; g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(0.16 * k * p.volumen, t + d + 0.012); g.gain.exponentialRampToValueAtTime(0.001, t + d + 0.13); o.connect(g); g.connect(ac.destination); o.start(t + d); o.stop(t + d + 0.15); }); } catch (e) {} };
   return p;
 }

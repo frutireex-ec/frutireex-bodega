@@ -8,6 +8,10 @@ Versión nueva de Rex. No reemplaza a la página publicada (`index.html`, V8): v
 - **Lo que hay en cada lugar, al momento**: una pestaña por lugar con todos sus productos (también los que nadie ha contado), en sus dos medidas, con el mínimo, lo que viene en camino y lo último que pasó. Lo que registra un equipo se ve en los otros en unos 5 segundos.
 - **Mapa 3D** de los lugares, conectado al mismo inventario (viene de V8).
 - **Responsable en cada registro**: se pregunta siempre y nunca pasa de un registro al siguiente. Las consultas no lo piden.
+- **Cada cambio con su autor**: corregir, completar o borrar un registro pregunta «¿Quién hace el cambio?», por voz y en la pantalla (botón «Corregir»). Queda quién, a qué hora y qué decía antes; lo borrado se ve tachado con quien lo borró. «¿Quién cambió eso?» lo contesta Rex.
+- **Pedidos por persona**: «Marcela solicita 2 cajas de leche para el local». Se despachan con el nombre («listo, envíale eso a Marcela»), aunque ella haya pedido varias cosas, y pueden ir con una observación («van con la frutilla pequeña») que se le cuenta a quien los recibe.
+- **Lo que viene en camino**: donde lo esperan, hablar de esos productos es preguntar si ya llegaron. Rex dice quién los mandó y a qué hora, y registra la recepción con su responsable.
+- **Saludo por lugar**: al tocar un lugar en «Este equipo está en», Rex lo dice («Hola, me encuentro en Bodega») y avisa lo que falta atender. Se apaga en Ajustes.
 - **Modo práctica** (`?practica`): un día de ejemplo para aprender; nada de lo que se hace ahí llega a la hoja.
 - **Oficina** (solo en los equipos de los dueños): un orquestador reparte la pregunta entre tres agentes que se consultan entre sí. **Contabilidad** lee la hoja «Control Financiero» sin cambiarla, **bodega** lee el inventario y **página web** lee www.frutireex.com. También muestra lo que no cuadra entre los tres: algo pagado que no entró, una compra sin precio, más vasos gastados que vendidos, un precio distinto en la página.
 - **Gastos y cierre de caja** por voz o en pantalla: «Pagué cinco dólares de taxi con la caja», «Vamos a cerrar la caja». La diferencia la calcula el código.
@@ -18,14 +22,17 @@ Versión nueva de Rex. No reemplaza a la página publicada (`index.html`, V8): v
 | Carpeta | Qué tiene |
 | --- | --- |
 | `agentes/` | Las habilidades: un archivo de texto por microagente. Se editan sin programar |
-| `app/` | La página. `lenguaje.js` (números, medidas, productos), `motor.js` (inventario por eventos), `herramientas.js` (lo único que un agente puede hacer), `agentes.js` (orquestador, especialistas, auditor y segundo oído), `vivo.js` (Gemini Live), `lugares.js` (la página de cada lugar y la ficha de un producto), `mapa.js` y `mapa3d.js` (el mapa), `practica.js` (el día de ejemplo). La Oficina: `cuentas.js` (contabilidad), `web.js` (página web), `cruces.js` (lo que no cuadra), `oficina.js` (orquestador, agentes y auditor de cifras) y `oficina-vista.js` (la pantalla) |
+| `app/` | La página. `lenguaje.js` (números, medidas, productos), `motor.js` (inventario por eventos), `herramientas.js` (lo único que un agente puede hacer), `agentes.js` (orquestador, especialistas, auditor y segundo oído), `vivo.js` (Gemini Live), `frases.js` (las frases sueltas: saludos y avisos; las lee una vez y las guarda en el equipo), `lugares.js` (la página de cada lugar y la ficha de un producto), `mapa.js` y `mapa3d.js` (el mapa), `practica.js` (el día de ejemplo). La Oficina: `cuentas.js` (contabilidad), `web.js` (página web), `cruces.js` (lo que no cuadra), `oficina.js` (orquestador, agentes y auditor de cifras) y `oficina-vista.js` (la pantalla) |
 | `servidor/` | `Bodega.gs`, el programa de la hoja de Google. Guarda la clave y reparte llaves de un solo uso |
 | `tests/` | Pruebas de node, simulación del negocio y prueba de la página completa |
 
 ## Reglas
 - La IA entiende y conversa; las cuentas las hace el código.
 - Ninguna cantidad ni medida se guarda si no se dijo: el auditor compara lo que entendió el agente con lo que se transcribió.
-- El nombre del responsable solo vale si se dijo en ese mismo pedido: `agentes.js` borra el que el agente repita por su cuenta y Rex lo pregunta. Un nombre que nadie ha usado se confirma una vez.
+- El nombre del responsable solo vale si se dijo en ese mismo pedido: `agentes.js` borra el que el agente repita por su cuenta y Rex lo pregunta. Un nombre que nadie ha usado se confirma una vez, y si se parece a alguien del equipo pregunta «¿Dijiste Marcela?».
+- Los apodos van en la pestaña «Personas» de la hoja, separados con comas: «Rosita, Rosi». Ahí también se agrega o se quita gente.
+- Un cambio sin autor no se guarda. Si el registro todavía no tenía responsable, una sola pregunta vale por los dos.
+- «No, eran de durazno» solo corrige el registro donde estaba el producto equivocado; si no se llegó a guardar, se anota con el producto correcto.
 - Lavar o picar fruta no crea fruta: sale de la que ya había, de otro lugar o de un proveedor, y si no consta se pregunta.
 - En la Oficina, un número que no salió de una herramienta no se muestra: el auditor de cifras hace repetir la respuesta y, si insiste, contesta el código.
 - A quien le pagan no es el responsable: «le pagué veinte a Luis» pregunta «¿Quién pagó?».

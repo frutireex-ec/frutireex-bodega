@@ -23,7 +23,8 @@ const UNI = { cero: 0, un: 1, uno: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco:
   veintidos: 22, veintitres: 23, veinticuatro: 24, veinticinco: 25, veintiseis: 26, veintisiete: 27, veintiocho: 28, veintinueve: 29 };
 const DEC = { treinta: 30, cuarenta: 40, cincuenta: 50, sesenta: 60, setenta: 70, ochenta: 80, noventa: 90 };
 const CEN = { cien: 100, ciento: 100, doscientos: 200, doscientas: 200, trescientos: 300, trescientas: 300, cuatrocientos: 400, cuatrocientas: 400,
-  quinientos: 500, quinientas: 500, seiscientos: 600, seiscientas: 600, setecientos: 700, setecientas: 700, ochocientos: 800, ochocientas: 800, novecientos: 900, novecientas: 900 };
+  quinientos: 500, quinientas: 500, seiscientos: 600, seiscientas: 600, setecientos: 700, setecientas: 700, ochocientos: 800, ochocientas: 800, novecientos: 900, novecientas: 900,
+  /* así los escribe a veces la transcripción */ docientos: 200, docientas: 200, trecientos: 300, trecientas: 300, cuatrosientos: 400, seicientos: 600, seicientas: 600, sietecientos: 700, sietecientas: 700, nuevecientos: 900, nuevecientas: 900 };
 
 /* «2», «2,5», «1.200», «dos y medio», «media», «una docena», «mil doscientos» → número (o null) */
 export function numero(x) {

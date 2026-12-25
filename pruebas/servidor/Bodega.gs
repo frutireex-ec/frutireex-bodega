@@ -173,8 +173,10 @@ function bodGuardar_(q, equipo, dueno) {
         var hm = bodHoja_(k), c4 = BOD_COL[k]; if (!hm || hm.getLastRow() < 2) return;
         var ids = hm.getRange(2, c4[3], hm.getLastRow() - 1, 1).getValues();
         cambios.forEach(function (c) { ids.forEach(function (f, i) {
+          /* quién lo cambió, en las filas nuevas del registro corregido */
+          if (c.nuevo && c.resp && f[0] === c.nuevo) { var z = hm.getRange(i + 2, c4[2]); z.setValue(bodCelda_([z.getValue(), 'Cambiado por ' + c.resp].filter(String).join('. '))); return; }
           if (f[0] !== (c.tipo === 'dato' && c.de ? c.de : c.ref)) return; /* un «dato» con «de» dice quién anuló ese registro */
-          if (c.tipo === 'anula' || c.de) hm.getRange(i + 2, c4[0]).setValue('ANULADO' + (c.resp ? ' por ' + bodCelda_(c.resp) : ''));
+          if (c.tipo === 'anula' || c.de) hm.getRange(i + 2, c4[0]).setValue((c.nuevo || /^(Corregido|Completado)/.test(c.obs || '') ? 'CORREGIDO' : 'ANULADO') + (c.resp ? ' por ' + bodCelda_(c.resp) : ''));
           else { if (c.resp) hm.getRange(i + 2, c4[1]).setValue(bodCelda_(c.resp)); if (c.obs) { var o = hm.getRange(i + 2, c4[2]); o.setValue(bodCelda_([o.getValue(), c.obs].filter(String).join('. '))); } }
         }); });
       });
