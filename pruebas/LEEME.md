@@ -24,7 +24,7 @@ Versión nueva de Rex. No reemplaza a la página publicada (`index.html`, V8): v
 | `agentes/` | Las habilidades: un archivo de texto por microagente. Se editan sin programar |
 | `app/` | La página. `lenguaje.js` (números, medidas, productos), `motor.js` (inventario por eventos), `herramientas.js` (lo único que un agente puede hacer), `agentes.js` (orquestador, especialistas, auditor y segundo oído), `vivo.js` (Gemini Live), `frases.js` (las frases sueltas: saludos y avisos; las lee una vez y las guarda en el equipo), `lugares.js` (la página de cada lugar y la ficha de un producto), `mapa.js` y `mapa3d.js` (el mapa), `practica.js` (el día de ejemplo). La Oficina: `cuentas.js` (contabilidad), `web.js` (página web), `cruces.js` (lo que no cuadra), `oficina.js` (orquestador, agentes y auditor de cifras) y `oficina-vista.js` (la pantalla) |
 | `servidor/` | `Bodega.gs`, el programa de la hoja de Google. Guarda la clave y reparte llaves de un solo uso |
-| `tests/` | Pruebas de node, simulación del negocio y prueba de la página completa |
+| `tests/` | Pruebas de node, el programa de la hoja con una hoja de mentira, simulación del negocio y prueba de la página completa |
 
 ## Reglas
 - La IA entiende y conversa; las cuentas las hace el código.
@@ -46,6 +46,7 @@ cd pruebas
 npm install esbuild qrcode-generator playwright
 node tests/nucleo.test.mjs
 node tests/oficina.test.mjs
+node tests/hoja.test.mjs
 node tests/negocio.sim.mjs 21 60000
 node construir.mjs index.html
 node tests/pagina.test.mjs index.html
