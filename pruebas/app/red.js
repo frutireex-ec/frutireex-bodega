@@ -15,7 +15,7 @@ export const PIDE = {
   menu: "web", opiniones: "web", margen: "web", se_puede: "web",
   recuerda: "memoria", olvida: "memoria", que_sabes: "memoria",
   mostrar: "paginas", abrir_pagina: "paginas", bajar: "paginas",
-  como_va: "analista", por_que: "analista", pronostico: "analista", se_acaba: "analista", que_comprar: "analista", que_pasaria: "analista", equilibrio: "analista", meta: "analista", consejo: "analista", clima: "analista", compara: "analista", como_fue: "analista", pagos: "analista", alcanza: "analista", por_dia: "analista",
+  como_va: "analista", por_que: "analista", pronostico: "analista", se_acaba: "analista", que_comprar: "analista", que_pasaria: "analista", equilibrio: "analista", meta: "analista", consejo: "analista", pensar: "analista", clima: "analista", compara: "analista", como_fue: "analista", pagos: "analista", alcanza: "analista", por_dia: "analista",
   cruce: "auditor", raro: "auditor", al_dia: "orquestador", encargo: "orquestador", aviso: "orquestador",
   corregir: "charla", nombre: "charla", si: "charla", no: "charla", saludo: "charla", gracias: "charla", ayuda: "charla", explica: "charla"
 };
