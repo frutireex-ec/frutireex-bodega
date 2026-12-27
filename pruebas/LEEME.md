@@ -26,7 +26,10 @@ Versión nueva de Rex. No reemplaza a la página publicada (`index.html`, V8): v
 - **Memoria para siempre**: «recuerda que el arriendo se paga el 5», «¿qué sabes de Don Manuel?», «olvida eso». Además saca costumbres de lo ya anotado: con qué se paga cada cosa, cuánto cuesta, qué día. No guarda claves ni números de cuenta.
 - **Manejo de páginas**: con la extensión de `extension/`, Rex abre las páginas que los dueños permitan, encuentra el camino y baja reportes. Lo aprende la primera vez, o se le enseña haciéndolo una vez, y después lo repite sin IA con la fecha que le pidan.
 - **Cerebro**: la red neuronal propia de Rex en 3D, con los agentes, sus conexiones y sus recuerdos. Se le escribe una frase y se ve qué se enciende; si se equivoca, se le enseña ahí mismo y se ve cuántas conexiones cambiaron.
-- **Oficina** (solo en los equipos de los dueños): un orquestador reparte la pregunta entre tres agentes que se consultan entre sí. **Contabilidad** lee la hoja «Control Financiero» sin cambiarla, **bodega** lee el inventario y **página web** lee www.frutireex.com. También muestra lo que no cuadra entre los tres: algo pagado que no entró, una compra sin precio, más vasos gastados que vendidos, un precio distinto en la página.
+- **Oficina** (solo en los equipos de los dueños): se ve en 3D, con un cuarto por agente y el jefe en el centro. Se enciende el que está trabajando, y tocarlo muestra qué hace y qué hizo hoy. **Contabilidad** lee la hoja «Control Financiero» sin cambiarla, **bodega** lee el inventario y **página web** lee www.frutireex.com. También muestra lo que no cuadra entre los tres: algo pagado que no entró, una compra sin precio, más vasos gastados que vendidos, un precio distinto en la página.
+- **Analista**: explica, predice, compara y recomienda con los datos. «¿Por qué bajaron las ventas?», «¿cuánto vamos a vender el domingo?», «¿para cuándo se acaba la crema?», «¿qué compro para la semana?», «solo tengo 200, ¿qué compro primero?», «me subieron el arriendo a 420», «¿y si subo el Reex Big a 4?», «¿puedo contratar a alguien?», «¿abro los lunes?», «¿qué harías tú?». Dice de dónde sale cada cifra, corrige la pregunta cuando parte de algo que no pasó, y sigue la conversación («¿y el domingo?», «¿y si le pago 450?»). Los feriados (en el día en que de verdad se descansa, según la ley) y la lluvia solo pesan si las ventas pasadas lo demuestran. Si las últimas semanas tienen muchos menos gastos que lo normal, dice que faltan por anotar y no da por buena esa ganancia.
+- **Encargos**: un pedido de varias partes («revisa cómo vamos, dime qué hay que comprar y recuérdame pagar la luz el lunes») lo reparte el jefe entre los agentes; cada paso dice quién lo hizo. Lo que cambia algo espera un «sí».
+- **Rondas**: mientras la página esté abierta, los agentes revisan solos lo que vence, lo que se acaba, lo que no cuadra y lo raro, y lo dejan en la Oficina. No llaman a la IA para eso.
 - **Gastos y cierre de caja** por voz o en pantalla: «Pagué cinco dólares de taxi con la caja», «Vamos a cerrar la caja». La diferencia la calcula el código.
 - **Fotos y PDF** de facturas, **conteos** por voz o en pantalla, y texto escrito.
 - Todo queda en una hoja de Google privada, con fecha, hora y responsable.
@@ -35,9 +38,9 @@ Versión nueva de Rex. No reemplaza a la página publicada (`index.html`, V8): v
 | Carpeta | Qué tiene |
 | --- | --- |
 | `agentes/` | Las habilidades: un archivo de texto por microagente. Se editan sin programar |
-| `app/` | La página. `lenguaje.js` (números, medidas, productos), `motor.js` (inventario por eventos), `herramientas.js` (lo único que un agente puede hacer), `agentes.js` (orquestador, especialistas, auditor y segundo oído), `vivo.js` (Gemini Live), `frases.js` (las frases sueltas: saludos y avisos; las lee una vez y las guarda en el equipo), `lugares.js` (la página de cada lugar y la ficha de un producto), `mapa.js` y `mapa3d.js` (el mapa), `practica.js` (el día de ejemplo). La Oficina: `cuentas.js` (contabilidad), `web.js` (página web), `cruces.js` (lo que no cuadra), `oficina.js` (orquestador, agentes y auditor de cifras) y `oficina-vista.js` (la pantalla). Rex contabilidad: `contador.js` (el agente y sus herramientas), `entender.js` (cifras, fechas, cuentas y personas en una frase), `memoria.js` (recuerdos y costumbres), `informes.js`, `reportes.js`, `hojacalculo.js` (lee y escribe Excel sin librerías) y `conta-ui.js` (la pantalla). El cerebro: `red.js` (la red), `cerebro-datos.js` (lo entrenado; lo escribe `entrenar.mjs`), `cerebro-ui.js` y `cerebro3d.js`. `paginas.js` habla con la extensión |
+| `app/` | La página. `lenguaje.js` (números, medidas, productos), `motor.js` (inventario por eventos), `herramientas.js` (lo único que un agente puede hacer), `agentes.js` (orquestador, especialistas, auditor y segundo oído), `vivo.js` (Gemini Live), `frases.js` (las frases sueltas: saludos y avisos; las lee una vez y las guarda en el equipo), `lugares.js` (la página de cada lugar y la ficha de un producto), `mapa.js` y `mapa3d.js` (el mapa), `practica.js` (el día de ejemplo). La Oficina: `cuentas.js` (contabilidad), `web.js` (página web), `cruces.js` (lo que no cuadra), `oficina.js` (orquestador, agentes y auditor de cifras), `oficina-ui.js` y `oficina-vista.js` (la pantalla), `oficina3d.js` (los cuartos en 3D), `actividad.js` (qué hace cada agente), `rondas.js` (lo que revisan solos) y `encargos.js` (repartir un pedido de varias partes). El analista: `analista.js` y `analista-mas.js` (las cuentas de explicar, predecir, comparar y recomendar) y `clima.js` (el pronóstico, sin clave). Rex contabilidad: `contador.js` (el agente y sus herramientas), `entender.js` (cifras, fechas, cuentas y personas en una frase), `memoria.js` (recuerdos y costumbres), `informes.js`, `reportes.js`, `hojacalculo.js` (lee y escribe Excel sin librerías) y `conta-ui.js` (la pantalla). El cerebro: `red.js` (la red), `cerebro-datos.js` (lo entrenado; lo escribe `entrenar.mjs`), `cerebro-ui.js` y `cerebro3d.js`. `paginas.js` habla con la extensión |
 | `extension/` | La extensión de Chrome y Edge para manejar páginas. Va dentro de la página: se baja en Contabilidad, «Páginas» |
-| `entreno/` | El entrenamiento: `gramatica*.mjs` (cómo habla la gente), `frases-gemini.mjs` (2.190 frases que escribió Gemini para practicar), `examen-gemini-b.txt` (149 que nunca se usan para practicar: con esas se mide), `entrenar.mjs` (la red), `examen.mjs` (frases escritas a mano que nunca se usan para entrenar), `cuentas-dias.mjs` (días de los dueños) y `noventa.mjs` (90.000 frases por todo el programa) |
+| `entreno/` | El entrenamiento: `gramatica*.mjs` (cómo habla la gente), `frases-gemini.mjs` (las que escribió Gemini para practicar), `examen-gemini-b.txt` (269 que nunca se usan para practicar: con esas se mide), `entrenar.mjs` (la red), `examen.mjs` (frases escritas a mano que nunca se usan para entrenar), `cuentas-dias.mjs` (días de los dueños) y `noventa.mjs` (frases por todo el programa, en tres filas: contabilidad, bodega y analista) |
 | `servidor/` | `Bodega.gs`, el programa de la hoja de Google. Guarda la clave y reparte llaves de un solo uso |
 | `tests/` | Pruebas de node, el programa de la hoja con una hoja de mentira, simulación del negocio y prueba de la página completa |
 
@@ -67,6 +70,9 @@ Versión nueva de Rex. No reemplaza a la página publicada (`index.html`, V8): v
 - A veces el modelo hace dos veces la misma llamada por una sola frase: `vivo.js` la hace una vez. Solo cuentan dos si la cifra se dijo dos veces.
 - Lo que se acaba de decir manda sobre las frases anteriores, y lo que quedó a medias de otra cosa no presta ni su fecha ni su forma de pago (`suHilo`).
 - «Vendimos 320: 180 en efectivo y 140 en transferencias» es cómo pagaron los clientes; lo que hay en la caja, con el fondo, se pregunta. Si no cuadra y dicen por qué, la explicación queda en el cierre.
+- Preguntar no anota nada. Una frase del analista que además cuenta algo («gasté 20, ¿cómo vamos?») se anota y se contesta por separado.
+- Un pronóstico dice siempre entre cuánto y cuánto. Con menos de una semana de ventas no predice, y con menos de dos avisa que son pocos datos.
+- Si se agrega una clase a `PIDE` en `red.js`, hay que volver a entrenar en el acto: cambia el orden de las salidas y sin eso la red contesta cualquier cosa.
 - La red propia nunca decide sola lo dudoso: por debajo de su seguridad mínima la frase pasa a Gemini. Cuando aprende algo nuevo repasa lo de siempre, y si empezó a olvidar vuelve a como estaba.
 - La red de Gemini es de Google: no se puede ver ni entrenar desde aquí.
 - Aquí no van claves, enlaces de conexión ni nombres reales. `construir.mjs` se detiene si encuentra una clave.
@@ -83,17 +89,21 @@ node tests/dias.test.mjs 11 6000 6
 node tests/contador.test.mjs
 node tests/reportes.test.mjs
 node tests/cuentas.test.mjs 1 6000 6
+node tests/analista.test.mjs
+node tests/encargos.test.mjs
+node tests/preguntas.test.mjs 31 1500 10
 node entreno/entrenar.mjs 90000 1
 node entreno/examinar.mjs entreno/examen-gemini-b.txt
 node entreno/noventa.mjs 90000 100
 node construir.mjs index.html
 node tests/pagina.test.mjs index.html
 node tests/conta-pagina.test.mjs index.html
+node tests/oficina-pagina.test.mjs index.html
 node tests/extension.test.mjs index.html
 node construir.mjs --cerebro /tmp/cerebro.html      # solo el cerebro, con datos inventados, para mostrarlo
 node tests/cerebro.test.mjs /tmp/cerebro.html
 ```
-`dias.test` es el entrenamiento: días simulados con órdenes variadas, dichas como habla el equipo (`tests/dias.mjs`), que tienen que quedar guardadas sin un error. Los tres números son la semilla del azar, cuántas frases y cuántas fallas mostrar. Lo que falla se arregla en el código y se deja como prueba en `nucleo.test`.
+`dias.test` es el entrenamiento: días simulados con órdenes variadas, dichas como habla el equipo (`tests/dias.mjs`), que tienen que quedar guardadas sin un error. Los tres números son la semilla del azar, cuántas frases y cuántas fallas mostrar. Lo que falla se arregla en el código y se deja como prueba en `nucleo.test`. `preguntas.test` hace lo mismo con los dueños: preguntan todo el día en un negocio de ejemplo, con preguntas que siguen a otras, y ninguna puede dejar un registro.
 
 ## Empezar de cero o cambiar el enlace
 En el editor de Apps Script: `bodegaVaciar` borra los registros (deja lugares, personas, productos y ajustes) y `bodegaCambiarEnlace` anula los enlaces anteriores y crea uno nuevo en la pestaña «Conexión».

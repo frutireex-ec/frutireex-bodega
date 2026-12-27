@@ -6,8 +6,8 @@
    Aprende de dos maneras: con el entrenamiento (entreno/entrenar.mjs, 90.000 frases) y con el uso: cada frase confirmada la ajusta un poquito (aprender). */
 import { norm, singular } from "./lenguaje.js";
 
-export const N = 4096, K = 64;
-export const QUIENES = ["bodega", "contabilidad", "web", "memoria", "paginas", "orquestador", "charla"];
+export const N = 8192, K = 96;
+export const QUIENES = ["bodega", "contabilidad", "analista", "auditor", "web", "memoria", "paginas", "orquestador", "charla"];
 /* Lo que se puede pedir y a quién le toca */
 export const PIDE = {
   entrada: "bodega", envio: "bodega", recibir: "bodega", rechazar: "bodega", pedido: "bodega", despachar: "bodega", merma: "bodega", consumo: "bodega", preparacion: "bodega", conteo: "bodega", existencias: "bodega", movimientos: "bodega", medida: "bodega", producto_nuevo: "bodega", lugar: "bodega",
@@ -15,8 +15,9 @@ export const PIDE = {
   menu: "web", opiniones: "web", margen: "web", se_puede: "web",
   recuerda: "memoria", olvida: "memoria", que_sabes: "memoria",
   mostrar: "paginas", abrir_pagina: "paginas", bajar: "paginas",
-  cruce: "orquestador", aviso: "orquestador",
-  corregir: "charla", nombre: "charla", si: "charla", no: "charla", saludo: "charla", gracias: "charla", ayuda: "charla"
+  como_va: "analista", por_que: "analista", pronostico: "analista", se_acaba: "analista", que_comprar: "analista", que_pasaria: "analista", equilibrio: "analista", meta: "analista", consejo: "analista", clima: "analista", compara: "analista", como_fue: "analista", pagos: "analista", alcanza: "analista", por_dia: "analista",
+  cruce: "auditor", raro: "auditor", al_dia: "orquestador", encargo: "orquestador", aviso: "orquestador",
+  corregir: "charla", nombre: "charla", si: "charla", no: "charla", saludo: "charla", gracias: "charla", ayuda: "charla", explica: "charla"
 };
 export const COSAS = Object.keys(PIDE);
 
@@ -79,8 +80,11 @@ const a64 = u8 => { if (typeof Buffer !== "undefined") return Buffer.from(u8).to
 const de64 = t => { if (typeof Buffer !== "undefined") return new Uint8Array(Buffer.from(t, "base64")); const s = atob(t), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
 export const apretar = f => { let m = 0; for (let i = 0; i < f.length; i++) m = Math.max(m, Math.abs(f[i])); const k = m / 127 || 1, u = new Int8Array(f.length); for (let i = 0; i < f.length; i++) u[i] = Math.round(f[i] / k); return [+k.toPrecision(6), a64(new Uint8Array(u.buffer))]; };
 export const estirar = ([k, t]) => { const u = new Int8Array(de64(t).buffer), f = new Float32Array(u.length); for (let i = 0; i < u.length; i++) f[i] = u[i] * k; return f; };
-export const guardarRed = R => Object.fromEntries(Object.entries(R).map(([k, f]) => [k, apretar(f)]));
-export const abrirRed = J => Object.fromEntries(Object.entries(J).map(([k, v]) => [k, estirar(v)]));
+/* Las entradas son casi toda la red: ahí van dos conexiones por byte, con la medida de cada renglón aparte. Contesta lo mismo y pesa la mitad */
+const apretar2 = (f, ancho) => { const n = f.length / ancho, esc = new Float32Array(n), u = new Uint8Array(Math.ceil(f.length / 2)); for (let r = 0; r < n; r++) { let m = 0; for (let k = r * ancho; k < (r + 1) * ancho; k++) m = Math.max(m, Math.abs(f[k])); esc[r] = m / 7; for (let k = r * ancho; k < (r + 1) * ancho; k++) { const q = (m ? Math.round(f[k] / esc[r]) : 0) + 8; u[k >> 1] |= k & 1 ? q << 4 : q; } } return ["2", ancho, apretar(esc), a64(u)]; };
+const estirar2 = ([, ancho, e, t]) => { const u = de64(t), esc = estirar(e), f = new Float32Array(esc.length * ancho); for (let i = 0; i < f.length; i++) f[i] = ((i & 1 ? u[i >> 1] >> 4 : u[i >> 1] & 15) - 8) * esc[Math.floor(i / ancho)]; return f; };
+export const guardarRed = R => Object.fromEntries(Object.entries(R).map(([k, f]) => [k, k === "E" ? apretar2(f, K) : apretar(f)]));
+export const abrirRed = J => Object.fromEntries(Object.entries(J).map(([k, v]) => [k, v[0] === "2" ? estirar2(v) : estirar(v)]));
 
 /* ───────────── Usarla ───────────── */
 export function crearInstinto(datos) {

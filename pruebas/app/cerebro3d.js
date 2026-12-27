@@ -1,8 +1,8 @@
 /* Rex · el cerebro en 3D. Cada zona del cerebro es un agente; adentro están las 64 neuronas de su red, puestas donde las llevan sus conexiones de verdad.
    Nada es adorno: el lugar de una neurona sale de sus pesos, y lo que se enciende es lo que la red calculó para esa frase. */
-export const COLOR = { orquestador: "#F4F9E0", bodega: "#CEE85D", contabilidad: "#8FD3C1", web: "#B4C4FF", memoria: "#FFA4D6", paginas: "#F2A541", charla: "#FFD84D" };
+export const COLOR = { orquestador: "#F4F9E0", bodega: "#CEE85D", contabilidad: "#8FD3C1", analista: "#7FE3FF", auditor: "#FF8A73", web: "#B4C4FF", memoria: "#FFA4D6", paginas: "#F2A541", charla: "#FFD84D" };
 /* Dónde queda cada agente dentro del cerebro. El habla, a la izquierda y adelante, como en las personas */
-const ZONA = { orquestador: [0, 0.7, 0], bodega: [-2.6, 3.4, -1.2], contabilidad: [3.4, 0.9, 4.7], web: [3.2, 1.7, -4.9], memoria: [-4.2, -1, -2.6], paginas: [4.4, -1.5, 0.9], charla: [-3, 2.7, 4.3] };
+const ZONA = { orquestador: [0, 0.7, 0], bodega: [-2.6, 3.4, -1.2], contabilidad: [3.4, 0.9, 4.7], analista: [2.6, 3.5, 1.6], auditor: [-0.6, -1.2, 4.9], web: [3.2, 1.7, -4.9], memoria: [-4.2, -1, -2.6], paginas: [4.4, -1.5, 0.9], charla: [-3, 2.7, 4.3] };
 const azar = s => { let a = s >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 
 export function crearCerebro3d(T, lienzo, op) {

@@ -12,7 +12,9 @@ export const AGENTES = {
   orquestador: { n: "Orquestador", sk: "oficina", ajuste: "modelo_orquestador", claude: "claude-haiku-5-5" },
   bodega: { n: "Bodega", sk: "existencias", ajuste: "modelo_bodega", claude: "claude-haiku-5-5" },
   contabilidad: { n: "Contabilidad", sk: "contabilidad", ajuste: "modelo_contabilidad", claude: "claude-sonnet-5-6" },
-  web: { n: "Página web", sk: "pagina", ajuste: "modelo_pagina", claude: "claude-haiku-5-5" }
+  web: { n: "Página web", sk: "pagina", ajuste: "modelo_pagina", claude: "claude-haiku-5-5" },
+  /* los que no conversan por su cuenta: sus cuentas las hace el código */
+  analista: { n: "Analista" }, auditor: { n: "Auditor" }, memoria: { n: "Memoria" }, paginas: { n: "Navegante" }, charla: { n: "Recepción" }
 };
 export const MODELOS = { "claude-haiku-5-5": "Claude Haiku 5.5", "claude-sonnet-5-6": "Claude Sonnet 5.6", "claude-opus-5-6": "Claude Opus 5.6" };
 export function modeloDe(ag, hoja) { const v = String((hoja || {})[AGENTES[ag].ajuste] || "").trim().toLowerCase(); if (!v || /^(gratis|gemini.*|no)$/.test(v)) return ""; if (/^claude-[\w.-]+$/.test(v)) return v; return Object.keys(MODELOS).find(m => v.includes(m.split("-")[1])) || ""; }
@@ -33,7 +35,7 @@ const HERR = cfg => ({
   preguntar_a: T("preguntar_a", "Le pregunta algo a otro agente y devuelve su respuesta.", { agente: S("", { enum: ["bodega", "contabilidad", "web"] }), pregunta: S("La pregunta completa, con producto y período") }, ["agente", "pregunta"])
 });
 /* Cómo se llama cada consulta en la pantalla */
-const CONSULTA = { ventas: "ventas", gastos: "gastos", resultado: "ganancia", caja: "cierres de caja", dinero: "saldos", por_pagar: "deudas", precios: "precios de compra", al_dia: "hasta cuándo está cargado", compras: "compras que entraron", valor: "valor de lo guardado", pagina: "página web", comparar_precios: "precios de la página", disponible: "qué se puede preparar", margen: "cuánto deja cada una", calcular: "cuenta", consultar: "inventario", cruce: "lo que no cuadra", diferencias: "lo que no cuadra", cuadre: "bodega y contabilidad, compra por compra" };
+const CONSULTA = { ventas: "ventas", gastos: "gastos", resultado: "ganancia", caja: "cierres de caja", dinero: "saldos", por_pagar: "deudas", precios: "precios de compra", al_dia: "hasta cuándo está cargado", compras: "compras que entraron", valor: "valor de lo guardado", pagina: "página web", comparar_precios: "precios de la página", disponible: "qué se puede preparar", margen: "cuánto deja cada una", calcular: "cuenta", consultar: "inventario", cruce: "lo que no cuadra", diferencias: "lo que no cuadra", cuadre: "bodega y contabilidad, compra por compra", analizar: "análisis", encargo: "encargo", memoria: "memoria", informe: "informe", gasto: "gasto", pagar: "pago", ingreso: "ingreso", mover: "traspaso", saldo: "saldo", mostrar: "pantalla" };
 
 /* + - * / y paréntesis, sin eval */
 export function cuenta(t) {
@@ -56,7 +58,7 @@ const DIRECTAS = [[RE("(?:cuanto (?:se vendio|vendimos|hemos vendido|se ha vendi
 const TEMA = { contabilidad: /\b(vend[a-z]+|ventas?|factur[a-z]+|gast[a-z]+|ganancias?|gan(o|amos|ado|ar)|utilidad|cajas? (cuadr|cerr)[a-z]*|cierres?|sald[oa]s?|bancos?|deud[a-z]*|deb(e|emos|en)|sueldos?|plata|dinero|cobr[a-z]+|arriendo|proveedor(es)?|cuesta la|sub(io|ieron)|precio de compra)\b/, bodega: /\b(bodega|produccion|inventario|stock|quedan?|hay de|cuant[oa]s? (hay|tenemos|quedan?)|en camino|conteos?|falta[a-z]* (pedir|comprar)|minimo|pedidos?|dan[a-z]+ado|se (dano|perdio|boto))\b/, web: /\b(pagina|web|sitio|menu|opiniones|resenas?|google|horario|se puede preparar|deja cada|margen)\b/ };
 const CUENTA_ALGO = /^(?:oye |rex |por favor |y )*(pague|pagamos|se pago|compre|compramos|gaste |le (di|pague)|llegaron|llego|entraron|entro|saque|sacamos|mande|mandamos|manda|envia|anota|anotame|registra|cierra|cerremos|cerrar|cerramos|vamos a cerrar|se dano|se cayo|prepare|preparamos|hicimos|pidele|avisa|avisale|soy )/;
 
-export function crearOficina({ skills, ctx, nube, H, A, cuentas, web, hoja, dinero, alCambiar }) {
+export function crearOficina({ skills, ctx, nube, H, A, cuentas, web, hoja, dinero, alCambiar, act }) {
   const SK = Object.fromEntries(["oficina", "contabilidad", "existencias", "pagina", "acuerdo"].map(k => [k, leerSkill(skills[k] || "")])), O = { hilo: [], ocupada: false, trabajando: [] }, hoy = () => cuentas.hoy(), avisa = () => alCambiar && alCambiar();
   const lug = x => x ? buscarLugar(ctx.cfg.lugares, x) : null;
   /* Lo único que cada agente puede hacer. Todo es de lectura. */
@@ -84,7 +86,7 @@ export function crearOficina({ skills, ctx, nube, H, A, cuentas, web, hoja, dine
   }
   const dicho = r => r.decir || r.pregunta || r.error || "", filaTxt = t => t ? [t.cab.join(" | ")].concat(t.filas.slice(0, 40).map(f => f.join(" | "))).join("\n") + (t.filas.length > 40 ? `\n… y ${t.filas.length - 40} más` : "") : "";
   const paraIA = r => { const x = { ok: !!r.ok, respuesta: dicho(r) }; if (r.tabla) x.tabla = filaTxt(r.tabla); if (r.datos && r.datos.length) x.datos = r.datos.slice(0, 40).join("\n"); return x; };
-  const paso = ag => { if (!O.trabajando.includes(ag)) { O.trabajando.push(ag); avisa(); } };
+  const paso = ag => { if (!O.trabajando.includes(ag)) { O.trabajando.push(ag); if (act) act.trabaja(ag, "Buscando la respuesta"); avisa(); } };
   async function ia(ag, q) { const r = await nube.pedir("ia", Object.assign({ modelo: modeloDe(ag, hoja()), temp: 0, max: 3000, pensar: "low" }, q), 60000); if (!r.ok) throw Object.assign(new Error(/quota|exhaust|limit/i.test(r.msj || "") || r.cod === 429 ? "Se acabó el cupo gratis de IA por ahora." : r.msj || "Sin respuesta"), { cod: r.cod }); O.modelos = Object.assign({}, O.modelos, { [ag]: r.modelo }); return r; }
   const ahora = () => { const x = cuentas.alDia(), h = hoy(); return `\n\nAHORA\nHoy es ${fechaEntera(h)} (${h}).${dinero() && cuentas.hay() ? ` En contabilidad las ventas están cargadas hasta ${x.ventas ? x.ventas.f : "nunca"}, los gastos hasta ${x.gastos ? x.gastos.f : "nunca"} y los cierres hasta ${x.cierre ? x.cierre.f : "nunca"}.` : ""}\nLugares: ${ctx.cfg.lugares.map(l => l.n).join(", ")}.`; };
 
@@ -130,8 +132,10 @@ export function crearOficina({ skills, ctx, nube, H, A, cuentas, web, hoja, dine
     } catch (e) {
       console.warn("Oficina:", e); let z = null; try { z = atajo(txt); } catch (y) { console.error(y); }
       if (z && z.r && z.r.ok) { q.hechos = [z]; q.r = dicho(z.r); q.tabla = z.r.tabla; q.sinIA = e.message; } else { q.mal = true; q.r = `No pude contestar: ${e.message}`; } return q;
-    } finally { q.ms = Date.now() - t0; O.ocupada = false; O.trabajando = []; avisa(); }
+    } finally { q.ms = Date.now() - t0; if (act) O.trabajando.forEach(ag => { const h = q.hechos.filter(x => x.ag === ag).slice(-1)[0]; act.listo(ag, h ? dicho(h.r) : ""); }); O.ocupada = false; O.trabajando = []; avisa(); }
   };
+  /* Lo que contestó Rex contabilidad, con lo que hizo cada agente: queda en el mismo hilo */
+  O.abre = txt => { const q = { id: "q" + Date.now().toString(36), t: Date.now(), q: txt, hechos: [] }; O.hilo.push(q); O.hilo = O.hilo.slice(-12); O.ocupada = true; O.trabajando = []; avisa(); return q; }; O.cierra = (q, d) => { Object.assign(q, d); q.ms = Date.now() - q.t; O.ocupada = false; O.trabajando = []; avisa(); return q; };
   O.quien = q => [...new Set(q.hechos.map(h => h.ag))].filter(a => a !== "orquestador"); O.consulta = n => CONSULTA[n] || n; O.skills = SK; O.modelo = ag => modeloDe(ag, hoja()); O.vaciar = () => { O.hilo = []; avisa(); };
   return O;
 }

@@ -11,7 +11,7 @@ export const GENTE = {
   consumo: ["se (comieron|tomaron) (los muchachos|las chicas|entre todos) {P2}", "se (consumió|gastó|acabó) (todo |toda |rapidísimo |){p}[ hoy| en la tarde| en las ventas]", "se (regalaron|regaló) {P2} a (unos clientes|una vecina|los niños)"],
   preparacion: ["ya (batí|batimos) la crema (y hay|son) {N} (kilos|litros|baldes|tarros)", "ya está (hecho|hecha|listo|lista) {H} y (tenemos|hay|son) {N} (tarros|kilos|litros)", "(preparé|terminé) ya {H}, son {N} (litros|kilos)[ exactos]"],
   conteo: ["hay exactamente {N} {p}[ listos]", "contando {p} (solo |nomás |)(quedan|hay) {N}", "(revisé|contamos) y hay {N} (baldes|cajas|fundas|litros) de {p}", "(quedaron|quedan) {N} {p} después de contar todo"],
-  existencias: ["¿qué (está|anda) faltando[ en {L}| por comprar]?", "¿cuánto {p} nos (sobra|queda) (todavía|)?", "¿qué (tanto|no más) hay de {p}?", "¿cuántos {p} (hay|quedan) todavía?"],
+  existencias: ["¿qué (está|anda) faltando[ en {L}]?", "¿cuánto {p} nos (sobra|queda) (todavía|)?", "¿qué (tanto|no más) hay de {p}?", "¿cuántos {p} (hay|quedan) todavía?"],
   movimientos: ["¿qué (camión|carro) (está trayendo|trae) {p}?", "¿qué (llegó|vino) nuevo[ hoy| en el carro]?", "¿qué se movió (hoy|ayer)[ en {L}]?", "¿ya (vienen|salieron) las cosas[ de {L}]?"],
   medida: ["(vienen|son) (exactamente |){N} (por|en) cada {E}", "cada {E} (de esas |de esos |)trae {N}[ unidades]", "son {N} (piezas|unidades) las que vienen en (la|el) {E}"],
   producto_nuevo: ["(ponme|mete|anota) (ahí |)(en la lista|en el sistema) (otro producto nuevo|un producto que no está)", "(necesito|quiero) que agregues a la lista (el manjar|la canela|el maní|un producto)", "agrégame (eso|esto) a la lista de productos"],

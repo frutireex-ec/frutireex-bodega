@@ -45,7 +45,7 @@ export function numero(x) {
   if (/^(un )?cuarto$/.test(s)) return 0.25 * mult;
   if (/^tres cuartos$/.test(s)) return 0.75 * mult;
   let tot = 0, cur = 0, vio = false;
-  for (const w of s.split(/\s+|(?<=[a-z]) y /).filter(w => w && w !== "y" && w !== "de")) {
+  for (const w of s.split(/\s+/).filter(w => w && w !== "y" && w !== "de")) {
     if (/^\d+([.,]\d+)?$/.test(w)) { cur += +w.replace(",", "."); vio = true; }
     else if (w in UNI) { cur += UNI[w]; vio = true; } else if (w in DEC) { cur += DEC[w]; vio = true; } else if (w in CEN) { cur += CEN[w]; vio = true; }
     else if (w === "mil") { tot += (cur || 1) * 1000; cur = 0; vio = true; }
@@ -347,3 +347,6 @@ export function noLlego(texto, formas) {
 }
 /* «DESCARTABLES EL VALLE» → «Descartables El Valle» */
 export const enTitulo = s => { s = String(s || "").trim(); return s && s === s.toUpperCase() && /[A-ZÁÉÍÓÚÑ]{3}/.test(s) ? s.toLowerCase().replace(/(^|[\s.&-])([a-záéíóúñ])/g, (x, a, b) => a + b.toUpperCase()).replace(/ (De|Del|La|Las|Los|Y|E)(?= )/g, x => x.toLowerCase()) : s; };
+
+/* Lo que se cuela al hablar y no dice nada: «eh», «mmm», «o sea», «pues», y las palabras que el dictado repite («partir partir») */
+export const aseo = t => String(t || "").replace(/\b(?:ke|qe)\b/g, "que").replace(/\b(?:m{2,}|e+h+m*|ehm+|o sea|digamos|como que|pues|no ?mas(?= |$)(?! (?:de|que))|please|verdad|verás|veras)\b/g, " ").replace(/\b(por favor|porfa(?:vor)?|gracias|de una)\s*$/g, " ").replace(/\s+/g, " ").trim().replace(/\b([a-z]{2,}(?: [a-z]{2,})?) \1\b/g, "$1");
