@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Rex maneja páginas (pruebas)",
+  "version": "0.1.0",
+  "description": "Deja que Rex contabilidad abra las páginas que ustedes permitan, toque botones y baje reportes. Nunca escribe claves, ni paga, ni transfiere, ni borra.",
+  "permissions": ["tabs", "scripting", "downloads", "storage"],
+  "host_permissions": ["https://frutireex-ec.github.io/*"],
+  "optional_host_permissions": ["https://*/*"],
+  "background": { "service_worker": "fondo.js" },
+  "action": { "default_popup": "permisos.html", "default_title": "Rex: páginas permitidas" },
+  "content_scripts": [{ "matches": ["https://frutireex-ec.github.io/frutireex-bodega/*"], "js": ["puente.js"], "run_at": "document_start" }],
+  "icons": { "48": "icono.png", "128": "icono.png" }
+}

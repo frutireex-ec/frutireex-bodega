@@ -19,6 +19,13 @@ Versión nueva de Rex. No reemplaza a la página publicada (`index.html`, V8): v
 - **Lo que viene en camino**: donde lo esperan, hablar de esos productos es preguntar si ya llegaron. Rex dice quién los mandó y a qué hora, y registra la recepción con su responsable.
 - **Saludo por lugar**: al tocar un lugar en «Este equipo está en», Rex lo dice («Hola, me encuentro en Bodega») y avisa lo que falta atender. Se apaga en Ajustes.
 - **Modo práctica** (`?practica`): un día de ejemplo para aprender; nada de lo que se hace ahí llega a la hoja.
+- **Rex contabilidad** (solo en los equipos de los dueños): un contador con el que se conversa. Anota gastos, deudas, pagos, ingresos, dinero que pasa de un lugar a otro, y abre y cierra la caja; contesta cualquier pregunta con los datos; hace los informes con los formatos del Control Financiero y los baja en Excel. Lo claro lo resuelve en el acto, sin IA; lo demás lo entiende Gemini. Arriba a la izquierda se elige con cuál Rex se habla.
+- **Como con un contador de verdad**: «son 150, di 50 de anticipo» es una sola compra con lo que falta por pagar; «el resto por transferencia» lo calcula la caja; «doña Rosa nos quedó debiendo 20» va a lo que les deben, no a las deudas; «ponle treinta más a lo de la frutilla» suma; «cada vez que te diga la azul…» queda como otro nombre; «recuérdame pagar la luz el lunes» se avisa ese día y se cierra solo al anotarlo. Si a media pregunta le cuentan otra cosa, atiende la nueva y vuelve a la de antes.
+- **Recados entre los dos Rex**: lo que el equipo cuenta de dinero («pagué el taxi», «cerramos la caja») queda como recado y no cuenta hasta que un dueño lo aprueba. Al revés, cuando los dueños pagan un producto, la bodega oye «Contabilidad pregunta si ya entraron 5 baldes de frutilla», sin saber cuánto costó, y al anotar la entrada el recado se cierra.
+- **Reportes**: se sube el de ventas del sistema, el de facturas, el estado de cuenta o una lista de gastos (Excel o CSV). Rex lo reconoce por sus columnas, dice qué trae, avisa si no cuadra o si ya estaba, y solo entonces lo carga. Con el estado de cuenta compara lo que salió del banco con lo anotado.
+- **Memoria para siempre**: «recuerda que el arriendo se paga el 5», «¿qué sabes de Don Manuel?», «olvida eso». Además saca costumbres de lo ya anotado: con qué se paga cada cosa, cuánto cuesta, qué día. No guarda claves ni números de cuenta.
+- **Manejo de páginas**: con la extensión de `extension/`, Rex abre las páginas que los dueños permitan, encuentra el camino y baja reportes. Lo aprende la primera vez, o se le enseña haciéndolo una vez, y después lo repite sin IA con la fecha que le pidan.
+- **Cerebro**: la red neuronal propia de Rex en 3D, con los agentes, sus conexiones y sus recuerdos. Se le escribe una frase y se ve qué se enciende; si se equivoca, se le enseña ahí mismo y se ve cuántas conexiones cambiaron.
 - **Oficina** (solo en los equipos de los dueños): un orquestador reparte la pregunta entre tres agentes que se consultan entre sí. **Contabilidad** lee la hoja «Control Financiero» sin cambiarla, **bodega** lee el inventario y **página web** lee www.frutireex.com. También muestra lo que no cuadra entre los tres: algo pagado que no entró, una compra sin precio, más vasos gastados que vendidos, un precio distinto en la página.
 - **Gastos y cierre de caja** por voz o en pantalla: «Pagué cinco dólares de taxi con la caja», «Vamos a cerrar la caja». La diferencia la calcula el código.
 - **Fotos y PDF** de facturas, **conteos** por voz o en pantalla, y texto escrito.
@@ -28,12 +35,15 @@ Versión nueva de Rex. No reemplaza a la página publicada (`index.html`, V8): v
 | Carpeta | Qué tiene |
 | --- | --- |
 | `agentes/` | Las habilidades: un archivo de texto por microagente. Se editan sin programar |
-| `app/` | La página. `lenguaje.js` (números, medidas, productos), `motor.js` (inventario por eventos), `herramientas.js` (lo único que un agente puede hacer), `agentes.js` (orquestador, especialistas, auditor y segundo oído), `vivo.js` (Gemini Live), `frases.js` (las frases sueltas: saludos y avisos; las lee una vez y las guarda en el equipo), `lugares.js` (la página de cada lugar y la ficha de un producto), `mapa.js` y `mapa3d.js` (el mapa), `practica.js` (el día de ejemplo). La Oficina: `cuentas.js` (contabilidad), `web.js` (página web), `cruces.js` (lo que no cuadra), `oficina.js` (orquestador, agentes y auditor de cifras) y `oficina-vista.js` (la pantalla) |
+| `app/` | La página. `lenguaje.js` (números, medidas, productos), `motor.js` (inventario por eventos), `herramientas.js` (lo único que un agente puede hacer), `agentes.js` (orquestador, especialistas, auditor y segundo oído), `vivo.js` (Gemini Live), `frases.js` (las frases sueltas: saludos y avisos; las lee una vez y las guarda en el equipo), `lugares.js` (la página de cada lugar y la ficha de un producto), `mapa.js` y `mapa3d.js` (el mapa), `practica.js` (el día de ejemplo). La Oficina: `cuentas.js` (contabilidad), `web.js` (página web), `cruces.js` (lo que no cuadra), `oficina.js` (orquestador, agentes y auditor de cifras) y `oficina-vista.js` (la pantalla). Rex contabilidad: `contador.js` (el agente y sus herramientas), `entender.js` (cifras, fechas, cuentas y personas en una frase), `memoria.js` (recuerdos y costumbres), `informes.js`, `reportes.js`, `hojacalculo.js` (lee y escribe Excel sin librerías) y `conta-ui.js` (la pantalla). El cerebro: `red.js` (la red), `cerebro-datos.js` (lo entrenado; lo escribe `entrenar.mjs`), `cerebro-ui.js` y `cerebro3d.js`. `paginas.js` habla con la extensión |
+| `extension/` | La extensión de Chrome y Edge para manejar páginas. Va dentro de la página: se baja en Contabilidad, «Páginas» |
+| `entreno/` | El entrenamiento: `gramatica*.mjs` (cómo habla la gente), `frases-gemini.mjs` (2.190 frases que escribió Gemini para practicar), `examen-gemini-b.txt` (149 que nunca se usan para practicar: con esas se mide), `entrenar.mjs` (la red), `examen.mjs` (frases escritas a mano que nunca se usan para entrenar), `cuentas-dias.mjs` (días de los dueños) y `noventa.mjs` (90.000 frases por todo el programa) |
 | `servidor/` | `Bodega.gs`, el programa de la hoja de Google. Guarda la clave y reparte llaves de un solo uso |
 | `tests/` | Pruebas de node, el programa de la hoja con una hoja de mentira, simulación del negocio y prueba de la página completa |
 
 ## Reglas
-- La IA entiende y conversa; las cuentas las hace el código.
+- La IA entiende y conversa; las cuentas las hace el código, también las sueltas («¿cuánto es el 15 % de 380?»): `consultar` con `que=calcular`.
+- Lo que el modelo manda se compara con lo que se oyó (`guardia` en `contador.js`): dólares puestos como cantidad, una cuenta de banco que nadie nombró, un proveedor o una fecha que nadie dijo. Pedir una transferencia no es contar que se hizo: ni se hace ni se anota.
 - Ninguna cantidad ni medida se guarda si no se dijo: el auditor compara lo que entendió el agente con lo que se transcribió.
 - El nombre del responsable solo vale si se dijo en ese mismo pedido: `agentes.js` borra el que el agente repita por su cuenta y Rex lo pregunta. Un nombre que nadie ha usado se confirma una vez, y si se parece a alguien del equipo pregunta «¿Dijiste Marcela?».
 - Los apodos van en la pestaña «Personas» de la hoja, separados con comas: «Rosita, Rosi». Ahí también se agrega o se quita gente.
@@ -50,6 +60,15 @@ Versión nueva de Rex. No reemplaza a la página publicada (`index.html`, V8): v
 - Después de cada turno, `vivo.js` revisa lo que hizo el modelo: si dijo «registrado» sin llamar a la herramienta, si leyó la llamada en voz alta, si dio una cantidad sin mirar el inventario o si no anotó un nombre claro, se le recuerda o lo hace el código.
 - Si dijeron cuatro productos y se anotaron tres, Rex lo pregunta al terminar: «También oí granulado, y no lo anoté. ¿Cuánto era?».
 - Si Google corta la conversación cuando falta un nombre o alguien está hablando, Rex vuelve a abrir solo y sigue donde iba. Si se corta otra vez en menos de 45 segundos, solo lo avisa en la pantalla.
+- Quiénes usan Rex contabilidad se escribe en la pestaña «Ajustes» de la hoja, en `contabilidad_personas`: «Ana, Luis (Lucho)». Los registros de dinero, los recuerdos de contabilidad y los reportes no se mandan a los equipos del personal.
+- Desde cuántos dólares pregunta antes de guardar: `confirmar_desde` (100). Lo más pequeño, si está claro, lo anota y lo dice; lo raro, lo repetido y lo que parece una deuda vieja lo pregunta siempre.
+- Rex no paga, no transfiere, no borra en ninguna página, no escribe claves y no entra a los bancos. Eso lo impide la extensión (`mano.js` y `fondo.js`), no la IA. Antes de guardar o enviar algo en una página, pregunta.
+- «Cinco cincuenta» llega escrito «550» o «5:50». Si es algo que cuesta poco, o si el modelo oyó 5,50, son cinco con cincuenta; «550 dólares» sigue siendo 550, y «a las 8:30» sigue siendo una hora (`sinPunto` en `contador.js`, `trozos` en `entender.js`).
+- A veces el modelo hace dos veces la misma llamada por una sola frase: `vivo.js` la hace una vez. Solo cuentan dos si la cifra se dijo dos veces.
+- Lo que se acaba de decir manda sobre las frases anteriores, y lo que quedó a medias de otra cosa no presta ni su fecha ni su forma de pago (`suHilo`).
+- «Vendimos 320: 180 en efectivo y 140 en transferencias» es cómo pagaron los clientes; lo que hay en la caja, con el fondo, se pregunta. Si no cuadra y dicen por qué, la explicación queda en el cierre.
+- La red propia nunca decide sola lo dudoso: por debajo de su seguridad mínima la frase pasa a Gemini. Cuando aprende algo nuevo repasa lo de siempre, y si empezó a olvidar vuelve a como estaba.
+- La red de Gemini es de Google: no se puede ver ni entrenar desde aquí.
 - Aquí no van claves, enlaces de conexión ni nombres reales. `construir.mjs` se detiene si encuentra una clave.
 
 ## Probar y armar
@@ -61,8 +80,18 @@ node tests/oficina.test.mjs
 node tests/hoja.test.mjs
 node tests/negocio.sim.mjs 21 60000
 node tests/dias.test.mjs 11 6000 6
+node tests/contador.test.mjs
+node tests/reportes.test.mjs
+node tests/cuentas.test.mjs 1 6000 6
+node entreno/entrenar.mjs 90000 1
+node entreno/examinar.mjs entreno/examen-gemini-b.txt
+node entreno/noventa.mjs 90000 100
 node construir.mjs index.html
 node tests/pagina.test.mjs index.html
+node tests/conta-pagina.test.mjs index.html
+node tests/extension.test.mjs index.html
+node construir.mjs --cerebro /tmp/cerebro.html      # solo el cerebro, con datos inventados, para mostrarlo
+node tests/cerebro.test.mjs /tmp/cerebro.html
 ```
 `dias.test` es el entrenamiento: días simulados con órdenes variadas, dichas como habla el equipo (`tests/dias.mjs`), que tienen que quedar guardadas sin un error. Los tres números son la semilla del azar, cuántas frases y cuántas fallas mostrar. Lo que falla se arregla en el código y se deja como prueba en `nucleo.test`.
 
@@ -70,7 +99,7 @@ node tests/pagina.test.mjs index.html
 En el editor de Apps Script: `bodegaVaciar` borra los registros (deja lugares, personas, productos y ajustes) y `bodegaCambiarEnlace` anula los enlaces anteriores y crea uno nuevo en la pestaña «Conexión».
 
 ## La hoja
-`bodegaOrdenar` (en el mismo editor) le pone a la hoja el formato de «Control Financiero»: título, explicación y encabezados en las cuatro primeras filas, naranja lo que se escribe a mano y gris lo que llena Rex, y una pestaña INICIO con el resumen. Se puede repetir sin perder datos. Pestañas: Movimientos, Entregas, Novedades, Uso diario, Inventario, Gastos, Cierres, Productos, Medidas, Personas, Lugares y Ajustes.
+`bodegaOrdenar` (en el mismo editor) le pone a la hoja el formato de «Control Financiero»: título, explicación y encabezados en las cuatro primeras filas, naranja lo que se escribe a mano y gris lo que llena Rex, y una pestaña INICIO con el resumen. Se puede repetir sin perder datos. Pestañas: Movimientos, Entregas, Novedades, Uso diario, Inventario, Gastos, Cierres, Dinero, Ventas, Memoria, Productos, Medidas, Personas, Lugares y Ajustes.
 
 ## Enlaces: personal y dueños
 En el editor de Apps Script, `bodegaEnlaceDuenos` crea el enlace de los dueños y lo deja en la pestaña «Conexión» de la hoja privada. Ese enlace abre la Oficina con ventas, gastos y caja: no se comparte con el personal.

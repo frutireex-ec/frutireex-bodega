@@ -1,0 +1,30 @@
+{
+ "examen": {
+  "frases": 149,
+  "quien": 94.6,
+  "que": 83.9,
+  "segura": 69.8,
+  "acierta": 95.2,
+  "aQuien": 98.1
+ },
+ "practica": {
+  "f": "2026-12-25",
+  "frases": 93246,
+  "tareas": 57182,
+  "dias": 3379,
+  "mal": 0,
+  "semilla": 1200,
+  "contabilidad": {
+   "frases": 48090,
+   "tareas": 33430,
+   "mal": 0,
+   "dias": 1542
+  },
+  "bodega": {
+   "frases": 45156,
+   "tareas": 23752,
+   "mal": 0,
+   "dias": 1837
+  }
+ }
+}

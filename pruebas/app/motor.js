@@ -8,9 +8,11 @@ import { r3 } from "./lenguaje.js";
 
 const EPS = 0.0005;
 export const FUERA = ["producto", "dato", "anula"];   // eventos que no son movimientos
+/* Lo que lleva Rex contabilidad y lo que recuerda Rex: no mueve productos, así que el inventario no lo mira */
+const DE_CUENTAS = new Set(["pago", "ingreso", "traspaso", "apertura", "arqueo", "ventas", "memoria", "aprendio", "recado_visto"]), ajeno = e => DE_CUENTAS.has(e.tipo) || !!e.conta && e.tipo !== "recado";
 export const TIPOS = {
   entrada: "Entrada", envio: "Envío", recepcion: "Llegada", merma: "Dañado o botado", consumo: "Consumo", venta: "Venta", preparacion: "Preparación",
-  conteo: "Conteo", pedido: "Pedido", pedido_fin: "Pedido cerrado", decision: "Diferencia resuelta", aviso: "Aviso", gasto: "Gasto", cierre: "Cierre de caja", producto: "Producto nuevo", anula: "Anulación"
+  conteo: "Conteo", pedido: "Pedido", pedido_fin: "Pedido cerrado", decision: "Diferencia resuelta", aviso: "Aviso", gasto: "Gasto", cierre: "Cierre de caja", producto: "Producto nuevo", anula: "Anulación", recado: "Recado", pago: "Pago de deuda", ingreso: "Ingreso", traspaso: "Dinero movido", apertura: "Apertura de caja", arqueo: "Dinero contado", ventas: "Reporte de ventas", memoria: "Memoria", aprendio: "Aprendizaje"
 };
 /* Día de Ecuador (UTC-5, sin horario de verano): AAAA-MM-DD */
 export const diaDe = t => new Date(t - 5 * 3600000).toISOString().slice(0, 10);
@@ -26,7 +28,7 @@ export function vivos(evs) {
 
 /* Lo que se agregó después a un registro: { id → { resp, obs, pago, caja, prov (quién lo vendió o lo trajo), entrega (quién lo entregó en la mano) } } */
 export function completados(evs, vivo) {
-  const m = new Map(); evs.filter(e => e.tipo === "dato" && vivo(e.id) && e.ref).sort((a, b) => a.t - b.t).forEach(e => { const d = m.get(e.ref) || {}; ["resp", "pago", "caja", "prov", "entrega", "recibe"].forEach(k => { if (e[k]) d[k] = e[k]; }); if (e.obs) d.obs = d.obs ? d.obs + ". " + e.obs : e.obs; m.set(e.ref, d); }); return m;
+  const m = new Map(); evs.filter(e => e.tipo === "dato" && vivo(e.id) && e.ref).sort((a, b) => a.t - b.t).forEach(e => { const d = m.get(e.ref) || {}; ["resp", "pago", "caja", "prov", "entrega", "recibe", "rev"].forEach(k => { if (e[k]) d[k] = e[k]; }); if (e.obs) d.obs = d.obs ? d.obs + ". " + e.obs : e.obs; m.set(e.ref, d); }); return m;
 }
 
 /* cfg = { lugares, productos, autoHoras }   →   estado calculado hasta «ahora» */
@@ -35,7 +37,7 @@ export function calcular(eventos, cfg, ahora = Date.now()) {
   const vistos = new Set(), evs = [];
   for (const e of eventos) if (e && e.id && !vistos.has(e.id)) { vistos.add(e.id); evs.push(e); }
   const vivo = vivos(evs);
-  const st = { t: ahora, stock: {}, transito: [], pedidos: [], diferencias: [], conteos: {}, visto: {}, movs: [], salidas: [], prods: {}, costos: {}, avisos: [], n: evs.length };
+  const st = { t: ahora, stock: {}, transito: [], pedidos: [], diferencias: [], conteos: {}, visto: {}, movs: [], salidas: [], prods: {}, costos: {}, avisos: [], recados: [], n: evs.length };
   lug.forEach(l => { st.stock[l] = {}; st.conteos[l] = {}; st.visto[l] = {}; });
   cfg.productos.forEach(p => { st.prods[p.id] = p; });
   /* productos creados o corregidos por voz: valen desde siempre (así una nota vieja también los reconoce) */
@@ -46,7 +48,7 @@ export function calcular(eventos, cfg, ahora = Date.now()) {
   /* lo que se completó después (quién fue, una observación, con qué se pagó) se pega al registro original */
   const datos = completados(evs, vivo);
   const conLlegada = new Set(evs.filter(e => e.tipo === "recepcion" && vivo(e.id)).map(e => e.ref));
-  const cola = evs.filter(e => vivo(e.id) && e.tipo !== "anula" && e.tipo !== "dato").map(e => datos.has(e.id) ? Object.assign({}, e, datos.get(e.id), { obs: [e.obs, datos.get(e.id).obs].filter(Boolean).join(". ") || undefined }) : e);
+  const cola = evs.filter(e => vivo(e.id) && e.tipo !== "anula" && e.tipo !== "dato" && !ajeno(e)).map(e => datos.has(e.id) ? Object.assign({}, e, datos.get(e.id), { obs: [e.obs, datos.get(e.id).obs].filter(Boolean).join(". ") || undefined }) : e);
   /* Un envío que nadie confirmó en «autoHoras» se da por recibido completo, a esa hora, y queda marcado. */
   if (autoMs > 0) evs.forEach(e => { if (e.tipo === "envio" && vivo(e.id) && !e.directo && !conLlegada.has(e.id) && e.t + autoMs <= ahora) cola.push(Object.assign({ id: "auto_" + e.id, tipo: "recepcion", ref: e.id, t: e.t + autoMs, auto: true }, (d => d ? { resp: d.resp, obs: d.obs } : {})(datos.get("auto_" + e.id)))); }); /* si después dicen quién lo recibió, el nombre se le pone igual */
   const orden = { envio: 0, entrada: 0, preparacion: 1, recepcion: 2, conteo: 3 };
@@ -115,8 +117,11 @@ export function calcular(eventos, cfg, ahora = Date.now()) {
     else if (e.tipo === "pedido") peds.set(e.id, { id: e.id, t: e.t, de: e.de, a: e.a, resp: e.resp || "", items: e.items, queda: sumar(e.items), obs: e.obs || "" });
     else if (e.tipo === "pedido_fin") { const pd = peds.get(e.ref); if (pd) { pd.fin = e.motivo || "cerrado"; mov.pedido = pd; } }
     else if (e.tipo === "aviso") st.avisos.push(e);
+    else if (e.tipo === "recado") { st.recados.push(e); continue; }
     st.movs.push(mov);
   }
+  /* «¿ya entró lo que compró contabilidad?» se contesta solo cuando la bodega anota esa entrada */
+  { const vistos = new Set(evs.filter(e => e.tipo === "recado_visto" && vivo(e.id)).map(e => e.ref)); st.recados = st.recados.filter(r => !vistos.has(r.id) && !(r.clase === "entrada" && st.movs.some(m => m.tipo === "entrada" && m.t > r.t - 2 * 86400000 && (r.items || []).some(i => (m.ev.items || []).some(j => j.p === i.p))))); }
   const plano = m => [...m.entries()].map(([p, q]) => ({ p, q }));
   /* si queda completo lo que dijeron, se muestra como lo dijeron: «8 latas», no «8 kg» */
   const dicho = x => plano(x.queda).map(q => { const o = (x.items || []).filter(i => i.p === q.p); return o.length === 1 && o[0].e && o[0].n != null && Math.abs(o[0].q - q.q) < 0.001 ? Object.assign({}, q, { n: o[0].n, e: o[0].e }) : q; });
@@ -129,7 +134,7 @@ export function calcular(eventos, cfg, ahora = Date.now()) {
   /* quién anuló o corrigió cada registro, y cuándo */
   st.anulo = {}; evs.forEach(e => { if (e.tipo === "anula" && e.ref && vivo(e.id)) st.anulo[e.ref] = { t: e.t, resp: (datos.get(e.id) || {}).resp || e.resp || "", obs: e.obs || "", id: e.id }; });
   /* lo que alguien borró (lo corregido no cuenta: ahí está el registro nuevo). Se muestra con el nombre de quien lo borró. */
-  { const con = new Set(evs.filter(e => e.corrige && vivo(e.id)).map(e => e.corrige)), por = new Map(evs.map(e => [e.id, e])); st.borrados = evs.filter(e => e.tipo === "anula" && vivo(e.id) && por.has(e.ref) && !con.has(e.ref) && !/^(Corregido|Completado|Se volvió a cerrar)|junto con su envío$/.test(e.obs || "")).map(e => ({ id: e.id, t: e.t, resp: (datos.get(e.id) || {}).resp || e.resp || "", motivo: e.obs || "", ev: por.get(e.ref) })); }
+  { const con = new Set(evs.filter(e => e.corrige && vivo(e.id)).map(e => e.corrige)), por = new Map(evs.map(e => [e.id, e])); st.borrados = evs.filter(e => e.tipo === "anula" && vivo(e.id) && por.has(e.ref) && !ajeno(por.get(e.ref)) && por.get(e.ref).tipo !== "recado" && !con.has(e.ref) && !/^(Corregido|Completado|Se volvió a cerrar)|junto con su envío$/.test(e.obs || "")).map(e => ({ id: e.id, t: e.t, resp: (datos.get(e.id) || {}).resp || e.resp || "", motivo: e.obs || "", ev: por.get(e.ref) })); }
   st.datos = datos; st.negativos = []; lug.forEach(l => Object.keys(st.stock[l]).forEach(p => { if (st.stock[l][p] < -EPS) st.negativos.push({ l, p, q: st.stock[l][p] }); }));
   return st;
 }

@@ -36,6 +36,9 @@ var BOD_HOJAS = {
   'Uso diario': ['FECHA', 'LUGAR', 'PRODUCTO', 'SE USÓ', 'EN UNIDAD BASE', 'UNIDAD', 'EN QUÉ', 'COSTO APROX.', 'REGISTRO'],
   Gastos: ['FECHA DEL GASTO', 'CATEGORÍA', 'PROVEEDOR / PERSONA', 'DETALLE', 'CANTIDAD', 'UM', 'VALOR UNIT.', 'IVA $', 'TOTAL', 'ESTADO', 'PAGADO CON', 'OBSERVACIONES', 'LUGAR', 'RESPONSABLE', 'CÓMO SE ANOTÓ', 'VALE', 'REGISTRO', 'EQUIPO'],
   Cierres: ['FECHA', 'LUGAR', 'VENTA SEGÚN SISTEMA', 'FONDO INICIAL', 'GASTOS PAGADOS CON LA CAJA', 'EFECTIVO CONTADO AL CIERRE', 'TRANSFERENCIAS DEL DÍA', 'EFECTIVO DE VENTAS', 'TOTAL COBRADO', 'DIFERENCIA', 'ESTADO', 'RETIRO', 'FONDO QUE QUEDA', 'OBSERVACIONES', 'RESPONSABLE', 'VALE', 'REGISTRO', 'EQUIPO'],
+  Dinero: ['FECHA', 'TIPO', 'DETALLE', 'MONTO', 'SALE DE', 'ENTRA A', 'NOTA', 'RESPONSABLE', 'CÓMO SE ANOTÓ', 'ESTADO', 'REGISTRO', 'EQUIPO'],
+  Ventas: ['FECHA', 'CÓDIGO', 'PRODUCTO', 'TOTAL $', 'CANTIDAD', 'ARCHIVO', 'QUIÉN LO CARGÓ', 'ESTADO', 'REGISTRO', 'EQUIPO'],
+  Memoria: ['DESDE', 'QUÉ RECUERDA REX', 'QUÉ ES', 'QUIÉN LO VE', 'QUIÉN LO DIJO', 'CÓMO SE ANOTÓ', 'ESTADO', 'REGISTRO', 'EQUIPO'],
   Medidas: ['PRODUCTO', 'MEDIDA', 'TRAE', 'UNIDAD', 'SE LEE ASÍ', '¿CONFIRMADO?', 'QUIÉN LO DIJO', 'REGISTRO'],
   Productos: ['ID', 'PRODUCTO', 'CATEGORÍA', 'UNIDAD', 'EMPAQUES (se cambian en Medidas)', 'OTROS NOMBRES', 'MÍNIMOS', 'COSTO', 'PROVEEDOR', 'DURA (DÍAS)', 'ACTIVO'],
   Lugares: ['ID', 'NOMBRE', 'TIPO', 'SE ABASTECE DE', 'OTROS NOMBRES', 'ACTIVO'],
@@ -55,6 +58,9 @@ var BOD_VISTA = {
   'Uso diario': { t: 'USO DIARIO', s: 'Cuánto se usó de cada producto cada día y en cada lugar: lo preparado, lo dañado, lo regalado y lo que falta entre dos conteos (lo vendido).', c: '#2E8B57', m: [], w: [90, 140, 200, 150, 90, 80, 240, 100, 170], f: [1], d: [8], filtro: true },
   Gastos: { t: 'GASTOS ANOTADOS CON REX', s: 'Las mismas columnas de EGRESOS del Control Financiero, para pasarlos sin volver a escribirlos.', c: '#E8A33D', m: [], w: [90, 150, 150, 230, 70, 60, 80, 60, 80, 90, 150, 220, 130, 120, 110, 100, 120, 90], f: [1], d: [7, 8, 9], filtro: true },
   Cierres: { t: 'CIERRES DE CAJA ANOTADOS CON REX', s: 'Las mismas columnas de CIERRE del Control Financiero. La diferencia la calcula Rex.', c: '#E8A33D', m: [], w: [90, 130, 100, 90, 110, 110, 110, 100, 90, 90, 100, 80, 90, 230, 120, 100, 120, 90], f: [1], d: [3, 4, 5, 6, 7, 8, 9, 10, 12, 13], filtro: true },
+  Dinero: { t: 'DINERO QUE SE MOVIÓ, ANOTADO CON REX', s: 'Pagos de deudas, ingresos que no son ventas, traspasos entre la caja y las cuentas, y lo contado en cada cuenta. Son las columnas de MOVIMIENTOS del Control Financiero.', c: '#E8A33D', m: [], w: [90, 130, 260, 90, 200, 200, 240, 120, 110, 130, 120, 90], f: [1], d: [4], filtro: true },
+  Ventas: { t: 'VENTAS CARGADAS CON REX', s: 'Cada reporte de ventas que se subió, producto por producto.', c: '#E8A33D', m: [], w: [90, 100, 260, 90, 80, 220, 130, 130, 120, 90], f: [1], d: [4], filtro: true },
+  Memoria: { t: 'MEMORIA DE REX', s: 'Lo que le han enseñado y no debe olvidar. Se guarda por voz («recuerda que…») y se borra igual («olvida eso»). Aquí nunca van claves ni números de cuenta.', c: '#8E6BB5', m: [], w: [90, 480, 110, 130, 120, 110, 130, 120, 90], f: [1], filtro: true },
   Medidas: { t: 'MEDIDAS', s: 'Cuánto trae cada empaque. Rex convierte con esta tabla: «una caja de Oreo», «cinco fundas» o «diez kilos» van a la misma cuenta. Cambia aquí TRAE y UNIDAD, o agrega una fila; Rex lo lee en menos de un minuto.', c: '#E8A33D', m: [1, 2, 3, 4, 6], w: [200, 100, 80, 110, 340, 170, 130, 150] },
   Productos: { t: 'PRODUCTOS', s: 'La lista de productos, cómo más les dicen y el mínimo de cada lugar (B = bodega, P = producción, L1 y L2 = locales). Con el mínimo Rex avisa que algo se está acabando.', c: '#999999', m: [2, 3, 4, 6, 7, 8, 9, 10, 11], w: [120, 190, 120, 70, 210, 300, 190, 70, 170, 80, 70] },
   Lugares: { t: 'LUGARES', s: 'Los lugares y cómo se les dice al hablar.', c: '#999999', m: [2, 3, 4, 5, 6], w: [60, 180, 110, 130, 380, 80] },
@@ -62,12 +68,13 @@ var BOD_VISTA = {
   Ajustes: { t: 'AJUSTES', s: 'Cómo se comporta Rex. Cambia solo la columna VALOR.', c: '#999999', m: [2], w: [200, 160, 620] },
   Documentos: { t: 'DOCUMENTOS', s: 'Las facturas, fotos y chats de WhatsApp que ya se leyeron.', c: '#999999', m: [], w: [120, 90, 230, 420, 90, 260, 120, 100], f: [1] }
 };
-var BOD_ORDEN = ['INICIO', 'Inventario', 'Entregas', 'Movimientos', 'Novedades', 'Uso diario', 'Gastos', 'Cierres', 'Medidas', 'Productos', 'Lugares', 'Personas', 'Ajustes', 'Documentos', 'Conexión'];
+var BOD_ORDEN = ['INICIO', 'Inventario', 'Entregas', 'Movimientos', 'Novedades', 'Uso diario', 'Gastos', 'Cierres', 'Dinero', 'Ventas', 'Memoria', 'Medidas', 'Productos', 'Lugares', 'Personas', 'Ajustes', 'Documentos', 'Conexión'];
 
 /* En qué columna está cada cosa cuando un registro se anula o se completa: [vale, responsable, observación, registro] */
-var BOD_COL = { Movimientos: [16, 11, 12, 17], Gastos: [16, 14, 12, 17], Cierres: [16, 15, 14, 17] };
+var BOD_COL = { Movimientos: [16, 11, 12, 17], Gastos: [16, 14, 12, 17], Cierres: [16, 15, 14, 17], Dinero: [10, 8, 7, 11], Ventas: [8, 7, 6, 9], Memoria: [7, 5, 3, 8] };
 /* El dinero solo lo ven los dueños: estos registros no se mandan a los equipos del personal */
-var BOD_PRIVADO = { gasto: 1, cierre: 1 };
+var BOD_PRIVADO = { gasto: 1, cierre: 1, pago: 1, ingreso: 1, traspaso: 1, apertura: 1, arqueo: 1, ventas: 1 };
+function bodEsPrivado_(ev) { return !!(BOD_PRIVADO[ev.tipo] || ev.priv || ev.conta && ev.tipo !== 'recado'); }
 
 /* ───────────── Página ───────────── */
 
@@ -204,7 +211,7 @@ function bodGuardar_(q, equipo, dueno) {
       var visible = ev.filas || [], donde = BOD_COL[ev.hoja] ? ev.hoja : 'Movimientos'; delete ev.filas; delete ev.hoja;
       ev.eq = equipo;
       filas.push([bodCelda_(ev.id), n, new Date(ev.t), bodCelda_(ev.tipo), JSON.stringify(ev), ahora, bodCelda_(equipo)]);
-      visible.forEach(function (f) { f[0] = new Date(f[0]); if (donde === 'Movimientos') f[1] = new Date(f[1]); f[17] = equipo; (otras[donde] = otras[donde] || []).push(bodAncho_(f, BOD_HOJAS[donde].length)); });
+      visible.forEach(function (f) { f[0] = new Date(f[0]); if (donde === 'Movimientos') f[1] = new Date(f[1]); f[BOD_HOJAS[donde].length - 1] = equipo; (otras[donde] = otras[donde] || []).push(bodAncho_(f, BOD_HOJAS[donde].length)); });
       if ((ev.tipo === 'anula' || ev.tipo === 'dato') && ev.ref) cambios.push(ev);
       if (ev.tipo === 'producto' && ev.prod && ev.prod.id) productos.push(ev.prod);
     });
@@ -257,7 +264,7 @@ function bodLeer_(desde, equipo, dueno) {
   var h = bodHoja_('Eventos'), ult = h.getLastRow() - 1, cuantos = Math.min(1500, ult - desde);
   if (cuantos <= 0) return [];
   return h.getRange(desde + 2, 1, cuantos, 5).getValues().map(function (f) {
-    try { var ev = JSON.parse(f[4]); ev.n = f[1]; return BOD_PRIVADO[ev.tipo] && !dueno && ev.eq !== equipo ? null : ev; } catch (e) { return null; }
+    try { var ev = JSON.parse(f[4]); ev.n = f[1]; return bodEsPrivado_(ev) && !dueno && ev.eq !== equipo ? null : ev; } catch (e) { return null; }
   }).filter(Boolean);
 }
 
@@ -584,6 +591,9 @@ function bodegaCompletarAjustes() {
     ['modelo_orquestador', 'gratis', 'Con qué piensa el orquestador de la Oficina: gratis (Gemini), haiku, sonnet u opus (Claude, se paga).'],
     ['modelo_bodega', 'gratis', 'Con qué piensa el agente de bodega de la Oficina.'],
     ['modelo_contabilidad', 'gratis', 'Con qué piensa el agente de contabilidad.'],
+    ['contabilidad_personas', '', 'Quiénes usan Rex contabilidad, separados por comas. Los apodos van entre paréntesis: Ana, Luis (Lucho).'],
+    ['confirmar_desde', '100', 'Desde cuántos dólares Rex contabilidad pregunta «¿lo anoto?» antes de guardar lo que oyó. Lo más pequeño lo anota de una y lo dice.'],
+    ['paginas_permitidas', '', 'Las páginas que Rex puede manejar, una por renglón: nombre = dirección. Las claves las escriben ustedes.'],
     ['modelo_pagina', 'gratis', 'Con qué piensa el agente de la página web.'],
     ['tope_claude_mes', '5', 'Dólares al mes que se pueden gastar en Claude. Al llegar al tope, los agentes siguen con Gemini.']
   ].filter(function (f) { return ya.indexOf(f[0]) < 0; });
@@ -601,7 +611,7 @@ function bodegaProbarContabilidad() {
 function bodegaVaciar() {
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
-    ['Movimientos', 'Inventario', 'Entregas', 'Novedades', 'Uso diario', 'Gastos', 'Cierres', 'Documentos', 'Eventos'].forEach(function (n) { var h = bodHoja_(n), f0 = bodFila_(n), u = h ? h.getLastRow() : 0; if (u > f0) h.getRange(f0 + 1, 1, u - f0, h.getLastColumn()).clearContent(); });
+    ['Movimientos', 'Inventario', 'Entregas', 'Novedades', 'Uso diario', 'Gastos', 'Cierres', 'Dinero', 'Ventas', 'Memoria', 'Documentos', 'Eventos'].forEach(function (n) { var h = bodHoja_(n), f0 = bodFila_(n), u = h ? h.getLastRow() : 0; if (u > f0) h.getRange(f0 + 1, 1, u - f0, h.getLastColumn()).clearContent(); });
     var p = props(); p.setProperty(BOD.N, '0'); p.deleteProperty(BOD.INV); p.setProperty(BOD.EPOCA, String(Date.now())); CacheService.getScriptCache().remove('bod_estado'); SpreadsheetApp.flush();
   } finally { lock.releaseLock(); }
   Logger.log('Hoja vacía. Lugares, Personas, Productos, Medidas y Ajustes siguen igual.');

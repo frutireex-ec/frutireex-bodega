@@ -26,6 +26,8 @@ const CEN = { cien: 100, ciento: 100, doscientos: 200, doscientas: 200, trescien
   quinientos: 500, quinientas: 500, seiscientos: 600, seiscientas: 600, setecientos: 700, setecientas: 700, ochocientos: 800, ochocientas: 800, novecientos: 900, novecientas: 900,
   /* así los escribe a veces la transcripción */ docientos: 200, docientas: 200, trecientos: 300, trecientas: 300, cuatrosientos: 400, seicientos: 600, seicientas: 600, sietecientos: 700, sietecientas: 700, nuevecientos: 900, nuevecientas: 900 };
 
+export const NUMEROS = { UNI, DEC, CEN };
+
 /* «2», «2,5», «1.200», «dos y medio», «media», «una docena», «mil doscientos» → número (o null) */
 export function numero(x) {
   if (typeof x === "number") return isFinite(x) ? x : null;
@@ -253,7 +255,7 @@ const dolares = t => t.replace(/([−-])?\$\s?(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1
 });
 /* «2 baldes de frutilla» → «dos baldes de frutilla»; «5,5 kg» → «cinco kilos y medio»; «1 caja» → «una caja». Las horas y fechas no se tocan. */
 export function hablado(t) {
-  return dolares(String(t || "")).replace(/(\d) %/g, "$1 por ciento").replace(/(\d{1,2}:\d{2}|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)|(−|-)?(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))?(?:\s*(kg|L|g|ml)(?![a-záéíóúñ]))?(\s+([A-Za-zÁÉÍÓÚáéíóúñÑ]+))?/g, (todo, fecha, neg, ent, dec, u, resto, sig) => {
+  return dolares(String(t || "").replace(/\bunos (?=\$1(?:[,. ]|$))/g, "")).replace(/(\d) %/g, "$1 por ciento").replace(/(\d{1,2}:\d{2}|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)|(−|-)?(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))?(?:\s*(kg|L|g|ml)(?![a-záéíóúñ]))?(\s+([A-Za-zÁÉÍÓÚáéíóúñÑ]+))?/g, (todo, fecha, neg, ent, dec, u, resto, sig) => {
     if (fecha) return todo; const n = +ent.replace(/\./g, ""), d = dec ? +("0." + dec) : 0, v = n + d, m = neg ? "menos " : ""; resto = resto || "";
     if (u) { const [s, p] = UN[u]; if (!d) return m + (n === 1 ? "un " + s : enLetras(n) + " " + p) + resto; const f = d === 0.5 ? "medio" : d === 0.25 ? "cuarto" : ""; if (f && n === 0) return m + (f === "medio" ? "medio " + s : "un cuarto de " + s) + resto; if (f) return m + (n === 1 ? "un " + s : enLetras(n) + " " + p) + " y " + (f === "medio" ? "medio" : "un cuarto") + resto; if (u === "kg" || u === "L") { const x = Math.round(d * 1000), y = enLetras(x) + (u === "kg" ? " gramo" : " mililitro") + (x === 1 ? "" : "s"); return m + (n === 0 ? y : (n === 1 ? "un " + s : enLetras(n) + " " + p) + " y " + y) + resto; } return m + enLetras(n) + " coma " + (dec[0] === "0" ? "cero " + enLetras(+dec) : enLetras(+dec)) + " " + p + resto; }
     const fem = !!sig && FEM.test(sig), w = sig ? resto : ""; if (d === 0.5 && sig) return m + (n === 0 ? (fem ? "media" : "medio") + w.replace(/s$/, "") : n === 1 ? (fem ? "una" : "un") + w.replace(/s$/, "") + " y " + (fem ? "media" : "medio") : enLetras(n, fem) + w + " y " + (fem ? "media" : "medio")); if (d) return m + enLetras(n) + " coma " + (dec[0] === "0" ? "cero " + enLetras(+dec) : enLetras(+dec)) + resto;
