@@ -389,6 +389,7 @@ export function crearAgentes({ skills, ctx, nube, H }) {
   /* de plata habla quien paga, compra o dice cuánto costó; cuánto trae un empaque lo dice quien usa «trae», «son», «viene con» */
   const PLATA = /\$|\b(?:pag[a-z]*|dolar(?:es)?|cost[a-z]*|compr[a-z]*|gast[a-z]*|val(?:e|en|io|ia|ieron)|cobr[a-z]*|efectivo|transfer[a-z]*|plata|dinero|cuentas?|facturas?|abon[a-z]*|sueldos?|jornal|centavos|arriendo|luz|taxi|carrera|flete|pasajes?|propina|multa|recarga)\b/, TRAE = /\b(?:tra(?:e|en|ia|ian)|tiene[n]?|vienen?|son|contienen?|equivalen?|pesan?|caben?|rinden?|cada|es de|de a)\b/;
   function usarEnVoz(n, a, oyo = "", hilo = "", solo = false, mudo = false) { const pidio = n; soltado = "";
+    /* los avisos con hora no mueven nada ni llevan nombre: los atiende el reloj */ if (n === "alarma" || n === "avisar" && ctx.reloj && ctx.reloj.pide(oyo)) { const r = ctx.reloj ? ctx.reloj.usar(n === "alarma" ? a : { que: "" }, oyo) : { ok: false, decir: "En este equipo no puedo poner alarmas." }; return { r, v: r }; }
     /* «Boté media caja…» se transcribe «Botella y media caja…» */
     if (/^\W*botellas? y (?:medi[oa]|un[oa]?|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|\d)/i.test(oyo)) oyo = oyo.replace(/^\W*botellas? y /i, "Boté "); ({ n, a } = laQueEs(n, limpio(a)));
     /* «aquí hay seis paquetes de vasos» se pasó a conteo y faltaba saber cuáles; contestaron «Big» y el agente vuelve a mandarlo como al comienzo: es lo mismo que se estaba anotando */

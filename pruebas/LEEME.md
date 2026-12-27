@@ -32,6 +32,7 @@ Versión nueva de Rex. No reemplaza a la página publicada (`index.html`, V8): v
 - **Las cuentas para decidir** las hace el código al instante: otro local con su arriendo y sus sueldos, un 2x1 o un descuento, la comisión de una aplicación, una compra de una sola vez, un préstamo con su cuota, contratar, cambiar un precio.
 - **Encargos**: un pedido de varias partes («revisa cómo vamos, dime qué hay que comprar y recuérdame pagar la luz el lunes») lo reparte el jefe entre los agentes; cada paso dice quién lo hizo. Lo que cambia algo espera un «sí».
 - **Rondas**: mientras la página esté abierta, los agentes revisan solos lo que vence, lo que se acaba, lo que no cuadra y lo raro, y lo dejan en la Oficina. No llaman a la IA para eso.
+- **Avisos con hora** (`app/reloj.js` y `app/recordar.js`), en los dos Rex: «avísame en veinte minutos que saque la crema», «recuérdame a las cinco llamar al banco», «ponme una alarma a las tres», «¿cuánto falta?», «cinco minutos más». La hora la lee el código, suena en el equipo que la pidió aunque no haya internet, se repite tres veces y se apaga con «Listo». En contabilidad, lo que es para una hora del día queda también en la memoria y suena en los otros equipos de los dueños; «ya llamé al contador» lo tacha. Suena mientras la página esté abierta; si estaba cerrada, lo dice al abrirse.
 - **Gastos y cierre de caja** por voz o en pantalla: «Pagué cinco dólares de taxi con la caja», «Vamos a cerrar la caja». La diferencia la calcula el código.
 - **Fotos y PDF** de facturas, **conteos** por voz o en pantalla, y texto escrito.
 - Todo queda en una hoja de Google privada, con fecha, hora y responsable.
@@ -94,6 +95,8 @@ node tests/cuentas.test.mjs 1 6000 6
 node tests/analista.test.mjs
 node tests/encargos.test.mjs
 node tests/preguntas.test.mjs 31 1500 10
+node tests/recordatorios.test.mjs 1 1500
+node tests/reloj.test.mjs 1 6000
 node entreno/entrenar.mjs 90000 1
 node entreno/examinar.mjs entreno/examen-gemini-b.txt
 node entreno/noventa.mjs 90000 100

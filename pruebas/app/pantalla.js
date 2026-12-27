@@ -34,6 +34,7 @@ export function armazon(app) {
     <div class="muneco"><button type="button" class="quien" data-a="hablar" aria-label="Hablar con Rex"><span class="onda"></span><img data-p="apagado" class="va" src="${IMG.sentado}" alt=""><img data-p="oye" src="${IMG.cara}" alt=""><img data-p="habla" src="${IMG.feliz}" alt=""><img data-p="duda" src="${IMG.brazos}" alt=""></button><p class="como" id="como"></p></div>
   </div>
   <div class="hecho" id="hecho" hidden></div>
+  <div class="relojes" id="relojes" aria-label="Alarmas" hidden></div>
   <button type="button" class="hablar" id="hablar" data-a="hablar">Hablar con Rex</button>
   <form class="fila-rex" data-f="escribir"><label class="oculto" for="escribe">Escribirle a Rex</label><input type="text" id="escribe" autocomplete="off" placeholder="O escríbele a Rex"><button type="submit">Enviar</button></form>
   <label class="interr" id="lib"><input type="checkbox" data-c="manos"><span>Manos libres: di «Oye Rex»</span></label>
