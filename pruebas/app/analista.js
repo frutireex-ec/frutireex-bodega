@@ -174,7 +174,7 @@ export function crearAnalista({ ctx, H, cuentas, web, memoria, clima = null }) {
   function hayDe(p, l) { const st = H.estado(), L = ctx.cfg.lugares.filter(x => !l || x.id === l), vis = L.filter(x => st.visto[x.id] && st.visto[x.id][p]); if (!vis.length) return null; const cam = l ? 0 : suma(st.transito.flatMap(t => (t.items || []).filter(i => i.p === p).map(i => i.q))); return Math.max(0, suma(vis.map(x => Math.max(0, st.stock[x.id][p] || 0))) + cam); }
   /* hasta qué día alcanza, contando que los fines de semana se usa más */
   function alcanza(q, u) { const { M } = modelo(), hoy = hoyF(); let f = hoy, s = q, n = 0; while (n < 60) { const d = u * (M ? M.fac[diaSem(f)] : 1); if (s < d) return { f, n }; s -= d; f = masDias(f, 1); n++; } return { f, n: 60 }; }
-  const provDe = p => { const x = P(p) || {}, g = cuentas.todos().filter(z => z.p === p && z.prov).slice(-1)[0], c = base().compras.filter(z => z.prov && z.items.some(i => i.p === p)).slice(-1)[0]; return (g && g.prov) || (c && c.prov) || x.prov || ""; };
+  const provDe = A.provDe = p => { const x = P(p) || {}, g = cuentas.todos().filter(z => z.p === p && z.prov).slice(-1)[0], c = base().compras.filter(z => z.prov && z.items.some(i => i.p === p)).slice(-1)[0]; return (g && g.prov) || (c && c.prov) || x.prov || ""; };
   /* las cosas que se compran, con lo que hay, lo que se usa y hasta cuándo alcanza */
   function situacion() { const st = H.estado(); return Object.values(st.prods).filter(p => p.act !== false && !p.prep).map(p => { const hay = hayDe(p.id), u = hay == null ? null : usoDia(p.id); return { p, hay, u, al: hay != null && u && u.q > 0 ? alcanza(hay, u.q) : null }; }); }
   A.se_acaba = (a = {}) => {
