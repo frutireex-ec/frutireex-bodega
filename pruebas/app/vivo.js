@@ -6,7 +6,7 @@ export const WS = "wss://generativelanguage.googleapis.com/ws/google.ai.generati
 
 const RARO = /\*\*|\b(note the|the user|constraint|brevity|system instruction|function call|tool response|i will|i should|let me|okay, )\b/i;
 /* la llamada a la herramienta, dicha en voz alta en vez de hecha: «registrar(items=[…], tipo: envio)» */
-const LLAMADA = /<ctrl|`|\b(?:registrar|contar|recibir|despachar|corregir|resolver|responsable|consultar|avisar|gasto|cierre_caja|producto_nuevo|estoy_en|terminar|medida|oficina|pagar|ingreso|mover|caja|saldo|informe|mostrar|pagina|memoria|recados|preguntar_a|soy|confirmar)\s*\(\s*[\w"'{\[]*\s*[=:{\["']|\b(?:emitted|tool call|calling)\b/i;
+const LLAMADA = /<ctrl|`|\b(?:registrar|contar|recibir|despachar|corregir|resolver|responsable|consultar|avisar|gasto|cierre_caja|producto_nuevo|estoy_en|terminar|medida|oficina|pagar|ingreso|mover|caja|saldo|informe|mostrar|pagina|memoria|recados|preguntar_a|soy|confirmar|alarma|analizar|encargo|explica)\s*\(\s*[\w"'{\[]*\s*[=:{\["']|\b(?:emitted|tool call|calling)\b/i;
 /* «Registrado el envío…», «corregido el conteo…»: dice que algo quedó hecho. Las frases que preguntan o que dicen que no quedó, no cuentan */
 const HECHO = /\b(?:registr(?:ad[oa]s?|[eé])|anot(?:ad[oa]s?|[eé])|guard(?:ad[oa]s?|[eé])|corr(?:egid[oa]s?|eg[ií])|borr(?:ad[oa]s?|[eé])|anul(?:ad[oa]s?|[eé])|agreg(?:ad[oa]s?|u[eé])|complet(?:ad[oa]s?|[eé])|corrijo|l[oa]s? (?:anoto|registro|agrego|borro|guardo))(?![a-záéíóúñ])|\bpedido hecho\b/i, NO_HECHO = /\bno\s+(?:\S+\s+){0,2}(?:registr|anot|guard|correg|borr|anul|agreg|qued)/i;
 export const diceHecho = t => (String(t || "").match(/[^.!?¿¡]+[.!?]*/g) || []).some(f => HECHO.test(f) && !/\?\s*$/.test(f) && !NO_HECHO.test(f));
@@ -89,6 +89,8 @@ export function crearVivo({ nube, agentes, mic, parlante, ajustes, al }) {
         const nd = !mal && !ses.hizo && !cierre && !ses.avise && ses.dijo && agentes.faltaNombre() ? agentes.nombreDicho(ses.oyo) : ""; const hecho = async (n, a) => { const mia = ses; ses.hizo = ses.avise = true; ses.tHizo = performance.now(); let y = agentes.usarEnVoz(n, a, ses.oyo.trim(), (ses.hilo || []).join(" . ")); if (y && y.then) { y = await y; if (ses !== mia) return; } const { r } = y; al("herramienta", { n, a, r }); nota(`(Mensaje del sistema, no de la persona. Eso ya ${r.ok ? "quedó anotado" : "se intentó"}. Di solo esto: «${[r.decir, r.pregunta].filter(Boolean).join(" ")}»)`); }; if (nd) hecho("responsable", { nombre: nd });
         /* «¿Lo anoto?» … «sí», y Rex dijo «listo» sin confirmarlo: lo confirma el código */
         const sp = !nd && !mal && !ses.hizo && !ses.miro && !cierre && !ses.avise && ses.dijo && agentes.siPendiente ? agentes.siPendiente(ses.oyo) : null; if (sp) hecho(sp.n, sp.a);
+        /* «avísame en diez minutos», y Rex dijo «listo» sin poner nada: la pone el código */
+        if (!nd && !sp && !mal && !ses.hizo && !cierre && !ses.avise && ses.dijo && agentes.pideAlarma && agentes.pideAlarma(ses.oyo)) hecho("alarma", { accion: "poner" });
         /* «envíale eso a Marcela», y Rex preguntó qué productos: es lo que ella pidió */
         const pd = !mal && !ses.hizo && !ses.miro && !cierre && !ses.avise && ses.dijo ? agentes.pideDespacho(ses.oyo) : null; if (pd) hecho("despachar", pd);
         /* «ah, y una lata está golpeada», y Rex preguntó cuántas o solo comentó: es una novedad de lo que se acaba de recibir o de mandar */
