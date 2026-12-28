@@ -32,6 +32,8 @@ export function seCorrige(texto) {
 }
 /* «gas 3, pan 2 y servilletas 1,50, todo con la caja»: varias cosas, cada una con su precio, y un solo medio de pago. → una frase por cosa, o null */
 export function enumera(texto, o = {}) {
+  /* «la luz, 38,50, y el agua, 12, todo por transferencia»: la coma entre la cosa y su precio no separa dos cosas */
+  if ((texto.match(/[a-záéíóúñ]\s*,\s+\$?\s?\d/gi) || []).length > 1) texto = texto.replace(/([a-záéíóúñ])\s*,\s+(?=\$?\s?\d)/gi, "$1 ");
   if (/\b(?:anticipo|abono|adelanto|debiendo|debe|debemos|falta[n]?|resto|mitad|cambio|vuelto|vend[a-z]*|cerr(?:ar|amos|emos|o)|cierr[a-z]*)\b/.test(norm(texto))) return null;
   const R = extraer(texto, o), T = R.T, w = i => (T[i] || {}).w || "", Z = [...R.pagos, ...R.cuentas].sort((a, b) => a.i - b.i);
   /* «trece de almuerzo en efectivo y setenta de contador por transferencia»: cada cosa con lo suyo */

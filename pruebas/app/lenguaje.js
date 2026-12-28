@@ -189,6 +189,8 @@ export function buscarProducto(idx, texto) {
   const r = buscarTal(idx, texto); if (r && r.id) return r; if (!/it[oa]s?\b/i.test(norm(texto))) return r;
   const voc = new Set(idx.flatMap(x => x.t)), t2 = tokens(texto).map(w => sinCarino(w, voc)).join(" "); return t2 === tokens(texto).join(" ") ? r : buscarTal(idx, t2) || r;
 }
+/* «¿cuánto quedó?» no es queso: estas palabras no son un producto mal dicho */
+const NO_ES_COSA = /^(?:qued[oae]n?|quis[oe]|pued[oae]n?|pesos?|cuest[ae]n?|cost[oóae]n?|vend[eaio]n?|compr[aeo]n?|mand[aeo]n?|cobr[aeo]n?|tant[ao]s?|cuant[ao]s?|nuev[oa]s?|debe[n]?|falt[aeo]n?)$/;
 function buscarTal(idx, texto) {
   const t = tokens(texto).filter(w => !VACIAS.has(w)); if (!t.length) return null;
   const junto = t.join(" "), son = suena(t.join("")), pts = new Map();
@@ -196,14 +198,14 @@ function buscarTal(idx, texto) {
   for (const r of idx) {
     if (r.f === junto) { poner(r.id, 1); continue; }
     if (r.s === son) { poner(r.id, 0.97); continue; }
-    const comunes = r.t.filter(w => t.includes(w) || (w.length >= 5 && t.some(x => x.length >= 5 && distancia(x, w, 1) <= 1))).length;
+    const comunes = r.t.filter(w => t.includes(w) || (w.length >= 5 && t.some(x => x.length >= 5 && !NO_ES_COSA.test(x) && distancia(x, w, 1) <= 1))).length;
     if (comunes) {
       if (comunes === r.t.length) poner(r.id, 0.72 + 0.2 * comunes / t.length);            // todo el nombre está en lo dicho («frutilla bien madura»)
       else if (comunes === t.length) poner(r.id, 0.6 + 0.2 * comunes / r.t.length);        // dijo solo una parte («impalpable»)
       else poner(r.id, 0.35 + 0.2 * comunes / Math.max(r.t.length, t.length));
     }
     const tope = son.length >= 9 ? 2 : son.length >= 5 ? 1 : 0;
-    if (tope) { const d = distancia(son, r.s, tope); if (d <= tope) poner(r.id, 0.86 - 0.08 * d); }
+    if (tope && !(t.length === 1 && NO_ES_COSA.test(t[0]))) { const d = distancia(son, r.s, tope); if (d <= tope) poner(r.id, 0.86 - 0.08 * d); }
   }
   const o = [...pts.entries()].sort((a, b) => b[1] - a[1]); if (!o.length || o[0][1] < 0.5) return o.length ? { id: null, conf: 0, empate: o.slice(0, 3).map(x => x[0]) } : null;
   const empate = o.filter(x => o[0][1] - x[1] < 0.04 && o[0][1] < 0.97).map(x => x[0]);
@@ -254,7 +256,9 @@ const dolares = t => t.replace(/([−-])?\$\s?(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1
   return (neg ? "menos " : "") + (!n && c ? C : D + (C ? " con " + C : ""));
 });
 /* «2 baldes de frutilla» → «dos baldes de frutilla»; «5,5 kg» → «cinco kilos y medio»; «1 caja» → «una caja». Las horas y fechas no se tocan. */
-export function hablado(t) {
+/* después de un punto la cifra dicha empieza con mayúscula: «…a nombre de Ana. Una paca no estaba» */
+export const hablado = t => enLetrasTodo(String(t || "").replace(/([.!?]\s+)(?=\$?\d)/g, "$1\u0001")).replace(/\u0001(.?)/g, (m, c) => c.toUpperCase());
+function enLetrasTodo(t) {
   return dolares(String(t || "").replace(/\bunos (?=\$1(?:[,. ]|$))/g, "")).replace(/\b([1-9]\d*),(\d+) % (?=m[áa]s\b|menos\b)/g, (x, a, b) => Math.round(+(a + "." + b)) + " % ") /* al hablar, «nueve por ciento menos», no «ocho coma seis» */.replace(/(\d) %/g, "$1 por ciento").replace(/(\d{1,2}:\d{2}|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)|(−|-)?(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))?(?:\s*(kg|L|g|ml)(?![a-záéíóúñ]))?(\s+([A-Za-zÁÉÍÓÚáéíóúñÑ]+))?/g, (todo, fecha, neg, ent, dec, u, resto, sig) => {
     if (fecha) return todo; const n = +ent.replace(/\./g, ""), d = dec ? +("0." + dec) : 0, v = n + d, m = neg ? "menos " : ""; resto = resto || "";
     if (u) { const [s, p] = UN[u]; if (!d) return m + (n === 1 ? "un " + s : enLetras(n) + " " + p) + resto; const f = d === 0.5 ? "medio" : d === 0.25 ? "cuarto" : ""; if (f && n === 0) return m + (f === "medio" ? "medio " + s : "un cuarto de " + s) + resto; if (f) return m + (n === 1 ? "un " + s : enLetras(n) + " " + p) + " y " + (f === "medio" ? "medio" : "un cuarto") + resto; if (u === "kg" || u === "L") { const x = Math.round(d * 1000), y = enLetras(x) + (u === "kg" ? " gramo" : " mililitro") + (x === 1 ? "" : "s"); return m + (n === 0 ? y : (n === 1 ? "un " + s : enLetras(n) + " " + p) + " y " + y) + resto; } return m + enLetras(n) + " coma " + (dec[0] === "0" ? "cero " + enLetras(+dec) : enLetras(+dec)) + " " + p + resto; }
@@ -346,7 +350,12 @@ export function noLlego(texto, formas) {
   return fs.some(f => { const P = f.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, " (?:de )?"); return new RegExp(` ${P}(?: (?!pero|y|,|\\.)[a-z]+){0,2} no (?:me |nos )?${V} | no (?:me |nos )?${V}${A} ${P} | falt(?:o|aron|a|an)(?: la| el| los| las) ${P} | sin${A} ${P} `).test(t); });
 }
 /* «DESCARTABLES EL VALLE» → «Descartables El Valle» */
+/* «a la señora de los vasos», en medio de la frase: el artículo con minúscula («La Favorita» se queda igual) */
+export const enMedio = s => enTitulo(s).replace(/^(La|El|Los|Las|Un|Una|Mi|Su) (?=[a-zñáéíóú])/, m => m.toLowerCase());
 export const enTitulo = s => { s = String(s || "").trim(); return s && s === s.toUpperCase() && /[A-ZÁÉÍÓÚÑ]{3}/.test(s) ? s.toLowerCase().replace(/(^|[\s.&-])([a-záéíóúñ])/g, (x, a, b) => a + b.toUpperCase()).replace(/ (De|Del|La|Las|Los|Y|E)(?= )/g, x => x.toLowerCase()) : s; };
 
 /* Lo que se cuela al hablar y no dice nada: «eh», «mmm», «o sea», «pues», y las palabras que el dictado repite («partir partir») */
 export const aseo = t => String(t || "").replace(/\b(?:ke|qe)\b/g, "que").replace(/\b(?:m{2,}|e+h+m*|ehm+|o sea|digamos|como que|pues|no ?mas(?= |$)(?! (?:de|que))|please|verdad|verás|veras)\b/g, " ").replace(/\b(por favor|porfa(?:vor)?|gracias|de una)\s*$/g, " ").replace(/\s+/g, " ").trim().replace(/\b([a-z]{2,}(?: [a-z]{2,})?) \1\b/g, "$1");
+
+/* ¿Ahí dice ese nombre? Va como palabra entera, o como el comienzo de una larga: «Ana» no está en «semana», «Manuel» sí en «Don Manuel» */
+export function nombra(x, n) { const parte = z => norm(z || "").split(/[^a-z0-9]+/).filter(Boolean), T = parte(x), N0 = parte(n), N1 = N0.filter(w => !/^(?:don|dona|senora?|sr|sra|la|el|los|las|del?|al?)$/.test(w)), N = N1.length ? N1 : N0; return N.length > 0 && N.every(w => T.some(z => z === w || w.length > 3 && z.startsWith(w))); }
