@@ -313,8 +313,9 @@ export function dichos(texto, formas) {
   const tapa = [...new Set(formas.otras || [])].filter(g => !fs.includes(g) && fs.some(f => g.length > f.length && (" " + g + " ").includes(" " + f + " "))).sort((a, b) => b.length - a.length).map(g => new RegExp(" " + g.split(" ").map(x => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("(?: (?:de|en|la|el|con))* ") + "(?= )", "g"));
   const w = partes(texto).map(x => { if (x === "." || x === "," || x in UNI || x in DEC || x in CEN) return x; /* «tres» no es plural */ const y = singular(x), c = sinDim(y), k = c === "bote" ? "" : IGUAL[c] || c; /* «boté 5 guineos» es botar, no un frasco */ if (MEDIDAS.has(k) && !voc.includes(y)) return k; if (y.length >= 5 && !voc.includes(y)) { const v = voc.find(z => distancia(z, y, 1) <= 1); if (v) return v; const q = y.match(/^(.{2,}?)(?:ec|c)?it([oa])$/); if (q) { const u = fs.flatMap(f => f.split(" ")).find(z => z === q[1] + q[2] || z === q[1] + "e" || z === q[1] + "a" || z === q[1] + "o"); if (u) return u; } } return y; });
   const MD = "(?:" + [...MEDIDAS].sort((a, b) => b.length - a.length).join("|") + ")", oraciones = w.join(" ").split(" . "), pon = (n, m, como, crudo) => { if (n != null && isFinite(n)) out.push(Object.assign({ n: r3(n), m: m || "", como }, como === "medida" && !crudo && n === 1 ? { sup: true } : {})); /* sup: «la olla de chocolate», nadie dijo «una» */ if (/^\d{1,3}\.\d{3}$/.test(crudo || "")) out.push({ n: r3(+crudo), m: m || "", como }); }, sigue = (t, x, n, k) => { const b = t.slice(0, x.index); return new RegExp(`(?: |^)${N1}(?: y)?${n ? "" : "(?: de)?"}$`).test(b) || (k && /^(medi|un cuarto|cuarto|tres cuartos)/.test(n || "") && new RegExp(` (?:${[...MEDIDAS].join("|")}) y$`).test(b)); }; /* ¿el número empezó antes? */
-  for (const o of oraciones) for (const f of fs) {
-    const t = tapa.reduce((s, re) => s.replace(re, " otracosa"), " " + o + " "), P = "(?<p>" + f.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, " (?:de )?(?:la |el )?") + ")", ART = "(?: la| el| los| las)?", VERBO = "(?: ,)?(?: (?:es|son|eran?|hay|queda|quedan|sobro|sobraron|tengo|van|,))*", ya = new Set(), fin = x => x.index + x[0].lastIndexOf(x.groups.p) + x.groups.p.length;
+  /* «cuatro vasos medium, cuatro baldes y medio de frutilla»: los vasos ya tienen su cantidad, dichos como «vasos medium» o solo como «medium»; los baldes son de lo que sigue */
+  for (const o of oraciones) { const ya = new Set(); for (const f of fs) {
+    const t = tapa.reduce((s, re) => s.replace(re, " otracosa"), " " + o + " "), P = "(?<p>" + f.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, " (?:de )?(?:la |el )?") + ")", ART = "(?: la| el| los| las)?", VERBO = "(?: ,)?(?: (?:es|son|eran?|hay|queda|quedan|sobro|sobraron|tengo|van|,))*", fin = x => x.index + x[0].lastIndexOf(x.groups.p) + x.groups.p.length;
     const todo = (re, g) => { let x; const R = new RegExp(re, "g"); while ((x = R.exec(t))) { g(x, x.groups); R.lastIndex = x.index + 1; } };
     /* 2 kilos y medio (grandes) de fresa · 1 caja durazno · kilo y medio de crema · la olla de chocolate */
     todo(` (?:(?<n>${NN})(?: de)? )?(?<m>${MD})${COLA}(?: [a-z]+)? de${ART} ${P} | (?<n2>${NN}) (?<m2>${MD}) ${P.replace("?<p>", "?<p2>")} `, (x, g) => { if (g.p2) { x.groups.p = g.p2; g.p = g.p2; g.n = g.n2; g.m = g.m2; } if (sigue(t, x, g.n)) return; ya.add(fin(x)); pon((g.n ? numero(g.n) : 1) + mas(g.c), g.m, "medida", g.n); });
@@ -324,9 +325,9 @@ export function dichos(texto, formas) {
     todo(` (?<n>${NN}) ${P} `, (x, g) => { if (sigue(t, x, g.n, 1)) return; const a = t.slice(0, x.index).match(/([a-z]+)$/); if (a && MEDIDAS.has(a[1])) return; ya.add(fin(x)); pon(numero(g.n), "", "contado"); });
     /* fresa, 1 kilo y medio · la crema es kilo y cuarto · durazno 2 latas · agua 18. Si la cantidad ya venía antes del producto, lo que sigue es de otro. */
     const despues = x => x.index + 1 + x.groups.p.length;
-    todo(` ${P}${VERBO} (?:(?<n>${NN}) )?(?<m>${MD})${COLA}(?! de )(?= )`, (x, g) => { if (!ya.has(despues(x))) pon((g.n ? numero(g.n) : 1) + mas(g.c), g.m, "medida", g.n); });
+    todo(` ${P}${VERBO} (?:(?<n>${NN}) )?(?<m>${MD})${COLA}(?! de )(?! y (?:medi[oa]|un cuarto|cuarto|tres cuartos) )(?= )`, (x, g) => { if (!ya.has(despues(x))) pon((g.n ? numero(g.n) : 1) + mas(g.c), g.m, "medida", g.n); });
     todo(` ${P}${VERBO} (?<n>${NN})(?= (?!${MD}|de ))`, (x, g) => { if (!ya.has(despues(x))) pon(numero(g.n), "", "contado"); });
-  }
+  } }
   return out;
 }
 /* «hice 5 kilos», «mándame 2 paquetes de cada uno»: la medida que siempre acompaña a ese número en el mensaje ("" si no hay, o si va con varias) */

@@ -30,6 +30,14 @@ export function seCorrige(texto) {
     if (!hecho) return t; t = hecho.map(z => z.o).join(" ").replace(/\$ (?=\d)/g, "$").replace(/ (?=[,.;:?!])/g, "").replace(/([,;])(?: ?[,;])+/g, "$1").replace(/\s+/g, " ").trim();
   } return t;
 }
+/* «anota taxi 5 globos 3 con la caja», dictado sin comas: cada cosa con el número que le sigue. Si lo que viene después se puede contar («5 globos»), queda la duda y se pregunta antes de guardar. → una frase por cosa, o null */
+const NOCOSA = /^(?:paquetes?|cajas?|kilos?|kg|libras?|litros?|fundas?|baldes?|docenas?|sacos?|rollos?|unidad(?:es)?|latas?|botellas?|galon(?:es)?|metros?|par(?:es)?|quintal(?:es)?|frascos?|racimos?|pacas?|bultos?|cubetas?|canastos?|onzas?|gramos?|dias?|horas?|semanas?|mes(?:es)?|veces|cuotas?|personas?|dolar(?:es)?|centavos?|de|del|a|por|para|con|en|cada|y|o|al|le|les|son|era|eran|fue|fueron|no|si|que|mas|menos|falta[n]?|sobr[a-z]*|total|vuelto|cambio|abono|anticipo|deb[a-z]*|local|bodega)$/;
+export function parejas(texto, o = {}) {
+  if (/[¿?;:]/.test(texto)) return null; const R = extraer(texto, o), T = R.T, Z = [...R.pagos, ...R.cuentas]; if (Z.length !== 1 || R.f2 || R.persona || R.prov) return null; const P = Z[0], w = i => (T[i] || {}).w || "", LL = /^(?:anota|anotame|registra|registrame|apunta|ponle|pon|agrega|gaste|gasto|gastamos|pague|pagamos|pago|compre|compramos|hoy|ya|bueno|listo|mira|oye|rex|un|una|unos|unas|el|la|los|las)$/, v = []; let u = { w: [], k: [] };
+  for (let i = 0; i < T.length; i++) { if (i >= P.i && i < P.j || T[i].uso === "fecha") continue; const n = leerNumero(T, i); if (n && !n.art) { if (!u.w.length || n.j < T.length && /^(?:%|por ciento)$/.test(w(n.j))) return null; u.n = T.slice(i, n.j).map(z => z.o).join(" "); u.v = n.n; v.push(u); u = { w: [], k: [] }; i = n.j - 1; continue; } const s = w(i); if (/^[.]$/.test(s) || !u.w.length && LL.test(s) || /^\$$/.test(s)) continue; if (!/^[a-zñ]+$/.test(s) || NOCOSA.test(s)) return null; u.w.push(T[i].o); u.k.push(s); }
+  if (u.w.length || v.length < 2 || v.length > 5 || v.some(z => z.w.length > 3)) return null; const pago = T.slice(P.i, P.j).map(z => z.o).join(" ").replace(/^(?=la caja|el efectivo)/i, "con "), cuando = T.filter(z => z.uso === "fecha").map(z => z.o).join(" "), V = v.map(z => `gasté ${z.n} de ${z.w.join(" ")} ${pago}${cuando ? " " + cuando : ""}`); if (!V.every(x => { const y = extraer(x, o); return y.total > 0 && y.det && !y.persona && !y.persona2; })) return null;
+  /* «5 almuerzo» no puede ser una cantidad; «5 globos», sí */ V.duda = v.some((z, i) => i < v.length - 1 && /^\d+$/.test(z.n) && +z.n > 1 && /s$/.test(v[i + 1].k[0])); return V;
+}
 /* «gas 3, pan 2 y servilletas 1,50, todo con la caja»: varias cosas, cada una con su precio, y un solo medio de pago. → una frase por cosa, o null */
 export function enumera(texto, o = {}) {
   /* «la luz, 38,50, y el agua, 12, todo por transferencia»: la coma entre la cosa y su precio no separa dos cosas */
