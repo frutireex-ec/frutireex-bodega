@@ -261,5 +261,21 @@ ok(C2000(), "«de 2000 dólares» es dinero, no un año"); function C2000() { co
   r = await S.di("recuérdame los pagos del lunes"); ok(/: los pagos\.$/.test(r), "«los pagos del lunes» no deja un «del» suelto", r);
   r = await S.di("recuérdame el pago del martes a Huerta"); ok(/: el pago a Huerta\.$/.test(r), "el día en medio de la frase", r);
 }
+/* ── Como llega de verdad: con saludo, mal escrito, sin comas, corregido a media frase (entrenamiento del 28-dic-2026) ── */
+{ const G = S => S.vivos("gasto").map(g => [g.det, g.total, g.pago]), uno = async (t, v, m) => { const S = mundo(), r = await S.di(t); igual(G(S), v, m + ": " + t + " → " + r); };
+  await uno("Buenas tardes Rex, te cuento que pagué 5 de taxi con la caja, ¿ya?", [["Taxi", 5, "CAJA DEL DÍA"]], "el saludo y el «¿ya?» no cuentan");
+  await uno("xfa anota 12 dls del arrglo de la puerta x trasferensia", [["Arreglo de la puerta", 12, "BANCO / TRANSFERENCIA (sin cuenta)"]], "mal escrito");
+  await uno("luz 45 agua 12 internet 30 por transferencia", [["Luz", 45, "BANCO / TRANSFERENCIA (sin cuenta)"], ["Agua", 12, "BANCO / TRANSFERENCIA (sin cuenta)"], ["Internet", 30, "BANCO / TRANSFERENCIA (sin cuenta)"]], "varias sin comas");
+  await uno("pagué trece de almuerzo con la caja y cuarenta de contador por transferencia", [["Almuerzo", 13, "CAJA DEL DÍA"], ["Contador", 40, "BANCO / TRANSFERENCIA (sin cuenta)"]], "cada cosa con lo suyo");
+  await uno("pagué ocho dólares, no, seis dólares de focos con la caja", [["Focos", 6, "CAJA DEL DÍA"]], "se corrigió en la misma frase");
+  await uno("anota uno 75 de carrera con la caja", [["Carrera", 1.75, "CAJA DEL DÍA"]], "«uno 75» es 1,75");
+  /* sin la coma no se sabe si se corrigió o lo aclara: se pregunta */
+  let S = mundo(), r = await S.di("pagué 10 de recarga no 9 en efectivo"); ok(/¿Fueron \$10 o \$9\?/.test(r) && !G(S).length, "dos cifras con un «no» en medio: pregunta", r); await S.di("nueve"); igual(G(S), [["Recarga", 9, "CAJA DEL DÍA"]], "y queda la que diga");
+  S = mundo(); await S.di("pagué 10 de recarga por transferencia"); await S.di("no fue con la caja"); igual(G(S)[0][2], "CAJA DEL DÍA", "«no fue con la caja», sin coma: estaba por transferencia, así que lo corrige"); await S.di("no eran 12 dolares"); igual(G(S)[0][1], 12, "«no eran 12», y estaban 10");
+  /* por voz, si el modelo se quedó con la cifra que la persona corrigió, no se guarda sin preguntar */
+  S = mundo(); r = await S.voz("gasto", { detalle: "focos", total: 8, pagado_con: "caja" }, "pagué ocho dólares, no, seis dólares de focos con la caja"); ok(!G(S).length && /¿Fueron \$6 o \$8\?/.test(JSON.stringify(r)), "el modelo mandó la cifra corregida: pregunta", r); S = mundo(); await S.voz("gasto", { detalle: "focos", total: 6, pagado_con: "caja" }, "pagué ocho dólares, no, seis dólares de focos con la caja"); igual(G(S), [["Focos", 6, "CAJA DEL DÍA"]], "y si mandó la buena, se guarda");
+  /* una duda en medio no hace perder lo que quedó a medias */
+  S = mundo(); await S.di("pagué 5 de taxi"); r = await S.di("¿cuánto vendimos ayer?"); ok(/\$500/.test(r) && /Y quedó a medias: \$5 de taxi\. ¿Con qué se pagó\?$/.test(r), "contesta y recuerda lo que faltaba", r); r = await S.di("¿cuánto es 385 entre 7?"); ok(/^Son 55\. Y quedó a medias/.test(r), "otra vez", r); r = await S.di("¿a quién le debemos?"); ok(!/a medias/.test(r), "y no insiste más de dos veces", r); await S.di("con la caja"); igual(G(S), [["Taxi", 5, "CAJA DEL DÍA"]], "y al contestar queda anotado");
+  S = mundo(); await S.di("pagué 5 de taxi"); await S.di("déjalo"); r = await S.di("¿cuánto vendimos ayer?"); ok(!/a medias/.test(r) && !G(S).length, "si dijeron que lo deje, no lo recuerda", r); }
 console.log(`contador: ${bien} bien, ${malas} mal`); if (malas) process.exitCode = 1;
 }

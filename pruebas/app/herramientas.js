@@ -754,6 +754,7 @@ export function crearHerramientas(ctx) {
       }); return r;
     },
     /* ───────────── Lo que falta en un lugar ───────────── */
+    esNombre,
     faltantes(id) { const st = est(), es = (q, p) => q.p === p || EN_CRUDO[q.p] === p || EN_CRUDO[p] === q.p; return bajos(st, ctx.cfg, id).map(b => Object.assign(b, { pedido: st.pedidos.find(x => x.a === b.l && x.queda.some(q => es(q, b.p))) || null, viene: st.transito.find(x => x.a === b.l && x.queda.some(q => es(q, b.p))) || null })); },
     /* En frases cortas: con esto se enciende el «?» de su pestaña y se arma la franja «Falta aquí» */
     /* lo que pregunta contabilidad: pagaron algo y la bodega todavía no lo anota */

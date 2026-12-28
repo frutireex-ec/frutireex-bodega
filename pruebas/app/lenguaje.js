@@ -170,7 +170,7 @@ export function distancia(a, b, tope) {
   return ant[b.length];
 }
 /* «crema» y «krema», «boca» y «voca»: letras que suenan igual en Ecuador */
-const suena = w => w.replace(/v/g, "b").replace(/z|c(?=[ei])/g, "s").replace(/ll/g, "y").replace(/qu(?=[ei])/g, "k").replace(/c(?!h)/g, "k").replace(/h/g, "").replace(/g(?=[ei])/g, "j").replace(/x/g, "s").replace(/(.)\1/g, "$1");
+export const suena = w => w.replace(/v/g, "b").replace(/z|c(?=[ei])/g, "s").replace(/ll/g, "y").replace(/qu(?=[ei])/g, "k").replace(/c(?!h)/g, "k").replace(/h/g, "").replace(/g(?=[ei])/g, "j").replace(/x/g, "s").replace(/(.)\1/g, "$1");
 const VACIAS = new Set("de del la el los las un una para por con en y a al lo su sus mas".split(" "));
 
 export function indice(prods) {
