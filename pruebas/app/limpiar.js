@@ -66,6 +66,7 @@ const palabrasDe = t => (norm(t).match(/[a-z0-9]+/g) || []).length;
 export function enLimpio(txt, { sabe, palabras = true } = {}) { let t = String(txt || "").trim(); const w1 = s => (s.match(/[\p{L}\d]+/u) || [""])[0]; for (let v = 0; v < 3; v++) { const a = pasada(t, sabe, palabras && !v); if (a === t) break; t = a; /* «Bueno, Rejistra…»: la mayúscula era del comienzo, no de un nombre */ if (palabras && !v && w1(a) !== w1(String(txt))) t = corregirPalabras(a, sabe); } /* «¿me ayudas anotando 5 de taxi?» es «anota 5 de taxi» */ return derecho(t); }
 function pasada(o, sabe, palabras) {
   if (palabrasDe(o) < 2) return palabras ? corregirPalabras(o, sabe) : o; let t = palabras ? corregirPalabras(o, sabe) : o;
+  /* «20 $ para globos», como lo escribe la voz de Google */ t = t.replace(/(\d)\s*\$(?!\s*\d)/g, "$1 dólares").replace(/dólares\s+d[oó]lares/gi, "dólares");
   /* «¿cómo cómo es, van las ventas?»: el segundo es la muletilla */ t = t.replace(/(^|[^\p{L}])(c[oó]mo)\s+c[oó]mo es[ ,.…]+(?=\S)/giu, "$1$2 ");
   /* «¿cuánto cuesta la Rex Big?»: así escribe la voz a la Reex Big */
   t = t.replace(/(^|[^\p{L}\d])(?:rex|reix|rix|rec|recs|reks?|rics?|r[eé]s)\s+(big|bic|bik|vig|medium|midium|mediun|m[ií]dium)(?![\p{L}\d])/giu, (m, a, k) => a + "Reex " + (/^m/i.test(k) ? "Medium" : "Big"));

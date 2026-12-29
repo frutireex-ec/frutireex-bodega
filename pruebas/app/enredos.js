@@ -14,7 +14,7 @@ const QUIEN = "(?:(?:el |la )?(?:don|do[ñn]a|se[ñn]or|se[ñn]ora) \\p{L}+(?: \
 const COMPRA = q => q.replace(/^(?:el|la|los|las) /i, "");
 
 export function enredos(texto, o = {}) {
-  const t = String(texto || "").trim().replace(/[.\s]+$/, ""), n = norm(t); if (!t || /[¿?]/.test(t) || !/\d|\b(?:un|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|dieci|veint|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|mil)/.test(n)) return null; let m;
+  /* «Vi 20 dólares para globos y me devolvieron 4,50»: la voz oyó «vi» por «di» */ const t = String(texto || "").trim().replace(/[.\s]+$/, "").replace(/(\d)\s*\$(?!\s*\d)/g, "$1 dólares").replace(R(`^((?:(?:ya|oye|rex|hoy|ayer|mira|bueno|le|les),? )*)(?:vi|bi|dí|day) (?=${CUANTO} .*(?:devolvi|devolvie|vuelto|cambio|sobr))`), "$1di "), n = norm(t); if (!t || /[¿?]/.test(t) || !/\d|\b(?:un|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|dieci|veint|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|mil)/.test(n)) return null; let m;
   const iva = o.iva > 0 ? +o.iva : 15;
 
   /* ── «45 más IVA» ── */
