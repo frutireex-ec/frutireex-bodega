@@ -111,6 +111,7 @@ export function crearCuentas({ ctx, H }) {
     if (memoP.has(txt)) return memoP.get(txt); const dn = norm(txt), D0 = DICEN.find(x => x[0].test(dn)); if (D0 && (!D0[1] || H.producto(D0[1]))) { memoP.set(txt, D0[1]); return D0[1]; }
     const limpio = String(txt).replace(/\([^)]*\)/g, " ").replace(/^ajuste\b/i, ""), r = buscarProducto(idx, limpio); let id = r && r.id && !r.empate.length ? r.id : null;
     if (!id) { const w = new Set(tokens(limpio)), v = idx.filter(x => x.t.every(z => w.has(z)) && x.f.length > 2).sort((a, b) => b.t.length - a.t.length || b.f.length - a.f.length); if (v.length) id = v[0].id; }
+    /* «la funda grande» no es el vaso grande */ { const m = id && dn.match(/\b(funda|bolsa|bandeja|cuchara|servilleta|tenedor|tapa)(?:s|es)? (?:grandes?|pequen[oa]s?|median[oa]s?|chic[oa]s?|big|medium)\b/); if (m && !idx.some(x => x.id === id && x.t.includes(m[1]))) id = null; }
     id = CRUDO[id] || id; memoP.set(txt, id); return id;
   }
   /* Todo junto y ordenado. Se rehace solo si llegó algo nuevo. */
@@ -188,6 +189,7 @@ export function crearCuentas({ ctx, H }) {
   C.codigos = txt => cuales(base(), txt);
   /* «¿cuánto cuesta la Reex Big?», «¿a cuánto vendemos el agua?»: el precio del catálogo de ventas, sin preguntarle a nadie. Si no tiene, en cuánto salió de verdad las últimas semanas */
   C.precioVenta = t => {
+    /* «¿cuánto cuesta una malcriada?»: las que más se venden */ if (/^(?:malcriadas?|copas?|helados?|postres?)$/.test(norm(t || ""))) { const b = base(), m = new Map(); b.ventas.filter(v => v.vasos && b.limV.h && entreDias(v.f, b.limV.h) < 28).forEach(v => m.set(v.cod, (m.get(v.cod) || 0) + v.cant)); const L = [...m].sort((x, y) => y[1] - x[1]).map(x => b.cat.get(x[0])).filter(c => c && c.precio > 0).slice(0, 4), T = [...b.cat.values()].filter(c => c.cat === "MENU" && c.vaso && c.precio > 0).map(c => c.precio); return L.length ? { ok: true, valor: L[0].precio, decir: `Van de ${plata(Math.min(...T))} a ${plata(Math.max(...T))}. Las que más se venden: ${lista(L.map(c => `${enTitulo(c.n)} a ${plata(c.precio)}`))}.` } : null; }
     const b = base(), n = C.delMenu(t) || t, F = n && cuales(b, n); if (!F) return null; const L = [...F.cods].map(k => { const c = b.cat.get(k) || {}, u = b.ventas.filter(v => v.cod === k && v.cant > 0 && b.limV.h && entreDias(v.f, b.limV.h) < 45), q = u.reduce((s, v) => s + v.cant, 0), p = c.precio > 0 ? c.precio : q > 0 ? r2(u.reduce((s, v) => s + v.total, 0) / q) : 0; return { n: c.n, p, q }; }).filter(x => x.n && x.p > 0).sort((x, y) => x.p - y.p); if (!L.length) return null;
     const v = L.slice(0, 6); return { ok: true, valor: L[0].p, decir: L.length === 1 ? `${enTitulo(L[0].n)} se vende a ${plata(L[0].p)}.` : `${v.map(x => `${enTitulo(x.n)}, ${plata(x.p)}`).join("; ")}${L.length > 6 ? `, y ${num(L.length - 6, 0)} más` : ""}.`, tabla: L.length > 2 ? { cab: ["Producto", "Precio"], filas: L.map(x => [enTitulo(x.n), plata(x.p)]) } : null };
   };

@@ -66,6 +66,8 @@ const palabrasDe = t => (norm(t).match(/[a-z0-9]+/g) || []).length;
 export function enLimpio(txt, { sabe, palabras = true } = {}) { let t = String(txt || "").trim(); const w1 = s => (s.match(/[\p{L}\d]+/u) || [""])[0]; for (let v = 0; v < 3; v++) { const a = pasada(t, sabe, palabras && !v); if (a === t) break; t = a; /* «Bueno, Rejistra…»: la mayúscula era del comienzo, no de un nombre */ if (palabras && !v && w1(a) !== w1(String(txt))) t = corregirPalabras(a, sabe); } return t; }
 function pasada(o, sabe, palabras) {
   if (palabrasDe(o) < 2) return palabras ? corregirPalabras(o, sabe) : o; let t = palabras ? corregirPalabras(o, sabe) : o;
+  /* «¿cuánto cuesta la Rex Big?»: así escribe la voz a la Reex Big */
+  t = t.replace(/(^|[^\p{L}\d])(?:rex|reix|rix|rec|recs|reks?|rics?|r[eé]s)\s+(big|bic|bik|vig|medium|midium|mediun|m[ií]dium)(?![\p{L}\d])/giu, (m, a, k) => a + "Reex " + (/^m/i.test(k) ? "Medium" : "Big"));
   /* «falta anotar tres de hielo»: es «anota», no algo por pagar */
   t = t.replace(/(^|[\s,.])(?:me |nos |se me )?(?:falt[aoó]|olvid[eéoó]|olvidaba)(?: de)? (?:anotar|registrar|apuntar)(?:te|le)?\s+(?=\S)/giu, "$1anota ");
   /* «listo borra lo de los globos», «mira quita lo de la recarga»: contesta a lo de antes o llama la atención, sin coma, y lo que sigue es la orden */
@@ -97,6 +99,6 @@ function pasada(o, sabe, palabras) {
   /* «¿cuánto cómo es gastamos?», «mira cómo es, anula eso»: si sin el «cómo es» la frase ya dice algo, era una muletilla. «¿Cómo es la caja?» se queda */
   { const sin = t.replace(COMOES, (m, a) => /[¿¡]/.test(a) ? a : " ").trim(); if (sin !== t && DICEALGO.test(norm(sin))) t = sin; } inicio();
   { const m = t.match(FINAL); if (m && !/^\s*,\s*rex(?:ito)?\s*\?+\s*$/i.test(m[0])) { const r = t.slice(0, t.length - m[0].length); if (palabrasDe(r) > 1 && !/^(?:no|s[ií]|listo|ya|ok|okey|bueno|muchas|perfecto|dale)\b/i.test(norm(r)) || palabrasDe(r) > (/\d/.test(r) ? 2 : 3) || /* «no, eran siete, ¿ya?» */ /^no[\s,]+(?:er|fue|son|es)[a-z]*\s+\S/.test(norm(r))) /* «los martes se vende más, ¿verdad?»: preguntan, no cuentan. «Anota cinco de taxi, ¿sí?» es una orden */ t = /¿\s*(?:s[ií]|no|verdad|cierto|estoy bien|es as[ií])\s*\?+[\s.!]*$/i.test(m[0]) && !/[¿?]/.test(r) && !MANDA.test(norm(r)) ? "¿" + r.trim() + "?" : r + ((/^\s*¿/.test(r) || /\?\s*$/.test(m[0]) && !/¿|\bno\?/i.test(m[0])) && !/\?/.test(r) ? "?" : ""); } }
-  t = t.replace(/((?:transferencia|efectivo|caja|guardado|tarjeta|cooperativa|gastos|ventas|d[oó]lares|centavos|\d))\s+(?:ya|listo|ok)[.!]*$/i, "$1").replace(/(\d)\s*(?:por|x)\s*(?:100|ciento)(?=\s+(?:de|del|m[aá]s|menos)\b)/gi, "$1 por ciento");
+  t = t.replace(/((?:transferencia|efectivo|caja|guardado|tarjeta|cooperativa|gastos|ventas|d[oó]lares|centavos|\d))\s+(?:ya|listo|ok)[.!]*$/i, "$1").replace(/\b(cu[aá]nto|qu[eé])\s+(?:por|x)\s+100\b(?!\s*(?:d[oó]lar|baldes?|cajas?|vasos?|fundas?|kilos?|unidades))/gi, "$1 por ciento").replace(/(\d)\s*(?:por|x)\s*(?:100|ciento)(?=\s+(?:de|del|m[aá]s|menos)\b)/gi, "$1 por ciento");
   t = sinEco(t).replace(/\s+([,.;:?!])/g, "$1").replace(/([,;:])(?:\s*[,;:])+/g, "$1").replace(/\s+/g, " ").replace(/^[\s,.;:]+/, "").trim(); return t || o;
 }
