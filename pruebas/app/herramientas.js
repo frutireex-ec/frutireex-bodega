@@ -3,7 +3,7 @@
    Siempre contesta { ok, decir } con las cantidades de verdad, o { ok:false, pregunta } si falta algo o hay que confirmar. */
 import { norm, numero, num, medir, plural, comoSeDijo, dosMedidas, base, enEmpaques, enPlural, enSingular, lista, CAP, r3, indice, buscarProducto, hablaLugar, buscarLugar, distancia, suenaA, singular, conArticulo, medidaDeNumero, esPeso } from "./lenguaje.js";
 import { calcular, revisar, bajos, gasto, diaDe, horaDe, TIPOS } from "./motor.js";
-import { DEL_MENU } from "./catalogo.js";
+import { DEL_MENU } from "./catalogo.js"; import { bienEscrita } from "./limpiar.js";
 import { plata, categoriaDe, medioDe, medioTxt, cuadrar, r2, periodo, fechaTxt, rangoTxt, fechaEntera } from "./cuentas.js";
 const MENU_N = new Set(DEL_MENU.map(x => norm(x)));
 
@@ -870,7 +870,7 @@ export function crearHerramientas(ctx) {
       const x = V[k] || (ls.length && solo(z => [z.ev.a, z.ev.en, (z.envio || {}).a].some(l => ls.includes(l)))) || (n.length && (solo(z => suyos(z, p.N).some(i => n.some(q => Math.abs((i.n != null ? i.n : i.q) - q) < 0.001 || Math.abs(i.q - q) < 0.001))) || solo(z => n[0] === +horaDe(T0(z)).slice(0, 2) && (n.length < 2 || n[1] === +horaDe(T0(z)).slice(3))))) || (cl.length && solo(z => cl.includes(z.tipo)));
       if (x) { porElegir = null; return { id: x.id, dicho: true }; } if (!RATO.test(t) && !p.otra) return pregunta(V, p.N, true); porElegir = null; if (!RATO.test(t)) return null;
     }
-    if (!RATO.test(t)) return null; const con = new Set(t.split(" ").map(singular)), dichos = memo.idx.filter(r => r.f.length > 3 && r.t.every(w => con.has(w))), /* «dulce de fresa» no nombra a la fresa */ enteros = dichos.filter(r => !dichos.some(o => o.id !== r.id && o.t.length > r.t.length && r.t.every(w => o.t.includes(w)))), N = [...new Set(enteros.flatMap(r => [r.id, EN_CRUDO[r.id]]).filter(Boolean))]; if (!N.length) return null;
+    if (!RATO.test(t)) return null; const con = new Set(t.split(" ").map(singular)), dichos = memo.idx.filter(r => r.f.length > 3 && r.t.every(w => con.has(w))), /* «dulce de fresa» no nombra a la fresa */ enteros = dichos.filter(r => !dichos.some(o => o.id !== r.id && o.t.length > r.t.length && r.t.every(w => o.t.includes(w)))), N = [...new Set(enteros.flatMap(r => [r.id, EN_CRUDO[r.id]]).filter(Boolean))]; /* «lo del Güiig»: mal escrito, pero solo puede ser uno */ if (!N.length) { const W = [...con].filter(w => w.length > 4 && !bienEscrita().conoce(w)), c = [...new Set(memo.idx.filter(r => r.t.length === 1 && r.f.length > 4 && W.some(w => distancia(w, r.t[0], 1) <= 1)).map(r => r.id))]; if (c.length === 1) N.push(...[c[0], EN_CRUDO[c[0]]].filter(Boolean)); } if (!N.length) return null;
     const M = st.movs.filter(x => !["producto", "decision"].includes(x.tipo) && !x.ev.auto).sort((x, y) => T0(x) - T0(y)); let v = M.filter(x => DICHO[x.tipo] && A() - T0(x) < 12 * 60 * MIN && suyos(x, N).length && (!aqui || !lug(x).length || deEsta.has(x.id) || lug(x).some(l => l === aqui || dichoL(l))));
     /* un envío y su llegada son lo mismo: vale el de este lado */ v = v.filter(x => x.tipo === "recepcion" ? !(aqui && (x.envio || {}).de === aqui) || !v.some(y => y.id === x.ev.ref) : !(x.tipo === "envio" && aqui && x.ev.a === aqui && v.some(y => y.tipo === "recepcion" && y.ev.ref === x.id))); if (!v.length) return null;
     /* un conteo de todo no es «lo de la vainilla», si hay un movimiento de vainilla */ if (!/\bcont(?:e|amos|eo|o|aron)\b/.test(t) && v.some(x => x.tipo !== "conteo")) v = v.filter(x => x.tipo !== "conteo");
