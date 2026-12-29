@@ -88,7 +88,7 @@ export function crearAgentes({ skills, ctx, nube, H }) {
   const enVoz = r => { const o = {}; ["ok", "requiere", "falta", "pista", "error"].forEach(k => { if (r[k] !== undefined) o[k] = r[k]; }); ["decir", "quedan", "alerta", "diferencias", "pregunta"].forEach(k => { if (r[k]) o[k] = hablado(r[k]); }); if (r.datos && r.datos.length) o.datos = r.datos.slice(0, 25); if (r.envios) o.envios = r.envios; ultDi = ultDi.concat([o.decir, o.quedan, o.alerta, o.diferencias, o.pregunta, ...(o.datos || [])].filter(Boolean).join(" . ")).slice(-6); return o; };
   /* Lo que recibe la voz: un solo texto para decir, que ya termina en la pregunta. Separado en partes, a veces se olvidaba de preguntar. */
   const paraDecir = (v, n) => { const o = {}; ["ok", "requiere", "pista", "error", "datos", "envios"].forEach(k => { if (v[k] !== undefined) o[k] = v[k]; }); o.di = [v.decir, v.quedan, v.alerta, v.diferencias, v.pregunta].filter(Boolean).join(" "); if (v.ok === false && v.pregunta && CAMBIA.has(n) && n !== "responsable") o.guardado = "NO. Todavía no se guardó nada: di solo la pregunta de «di»."; return o; };
-  let dichoHoy = [], dichoAhora = ""; ctx.dicho = () => dichoAhora;
+  let dichoHoy = [], miradoHoy = [], dichoAhora = ""; ctx.dicho = () => dichoAhora;
   /* ── El segundo oído ── Gemini entiende el audio por un lado y lo transcribe por otro. Antes de guardar se comparan los dos:
      si el agente puso una medida que nadie dijo se quita, y si los dos oyeron cantidades distintas, se pregunta. */
   const AFIRMA = /\b(si+|claro|dale|correcto|exacto|eso|asi|confirm[a-z]*|hazlo|igual|ok|okey|okay|ya|listo|aja|bueno|anota[a-z]*|registra[a-z]*|de una|esta bien|obvio|simon|cierto|perfecto|por favor|corrig[a-z]*)\b/;
@@ -515,7 +515,7 @@ export function crearAgentes({ skills, ctx, nube, H }) {
     ultNo = huella0 && !r.ok ? { h: huella0, r, t: cuandoE() } : null; if (huella0 && r.ok) hechos = [{ h: huella0, r, oyo: norm(oyo), t: cuandoE(), q: quienR, tipo: n === "registrar" ? norm(a.tipo || "") : "", its: n === "registrar" ? (a.items || []).map(i => { const { x } = formasDe(i.producto); return (x ? x.id : norm(i.producto)) + ":" + numero(i.cantidad); }).sort().join() : "" }].concat(hechos.filter(z => z.h !== huella0)).slice(0, 6);
     /* «¿Quién lo envía?» … «¿cuánta leche queda?»: se le contesta y se vuelve a preguntar quién fue, hasta dos veces */
     const pide0 = /^(consultar|medida)$/.test(n) && r.ok && !r.pregunta && otraVez(), van = pide0 ? ultPreg.veces : 0; if (pide0) { r.pregunta = pide0; r.falta = "responsable"; }
-    const v = enVoz(r); dichoAhora = ""; ultPreg = r.pregunta ? { n: /^(responsable|envia)$/.test(r.falta || "") ? "responsable" : n, p: r.pregunta, veces: van, l: ctx.lugar() } : null; if (r.propone) dudaDe = r.propone; if (r.ok && ["registrar", "contar", "corregir", "recibir", "gasto", "cierre_caja"].includes(n)) dichoHoy.push(v); return { r, v }; }
+    const v = enVoz(r); dichoAhora = ""; ultPreg = r.pregunta ? { n: /^(responsable|envia)$/.test(r.falta || "") ? "responsable" : n, p: r.pregunta, veces: van, l: ctx.lugar() } : null; if (r.propone) dudaDe = r.propone; if (r.ok && ["registrar", "contar", "corregir", "recibir", "gasto", "cierre_caja"].includes(n)) dichoHoy.push(v); if (/^(?:consultar|medida|oficina)$/.test(n)) miradoHoy = miradoHoy.concat(v).slice(-4); return { r, v }; }
   /* se preguntó «¿quién…?» y nadie lo ha dicho todavía */
   /* no se entendió el nombre: «¿Es Rosa?», si casi siempre firma ella en ese lugar. Un «sí» la confirma */
   const proponer = () => { const l = ctx.lugar(), q = l && faltaNombre(); if (!q || /envi[oó]|entreg[oó]|trajo/i.test(norm(q)) && !/recibe/.test(norm(q))) return ""; const x = H.habitual(l, [H.loMando().n].filter(Boolean)); if (x) dudaDe = x; return x; };
@@ -525,8 +525,8 @@ export function crearAgentes({ skills, ctx, nube, H }) {
   const faltaNombre = () => ultPreg && ultPreg.n === "responsable" && (H.sinNombre().length || H.faltaEnvia()) ? ultPreg.p : "";
   /* ¿Rex dijo lo mismo que quedó guardado? Devuelve null si coincide, o { quedo } si dijo otra cantidad. */
   function comprobar(dijo) {
-    const g = dichoHoy; dichoHoy = []; if (!g.length || !dijo) return null; const med = new Set(["kilo", "litro", "gramo", "mililitro", "unidad", "libra", singular("dolares")]); Object.values(H.estado().prods).forEach(p => { (p.e || []).forEach(e => med.add(singular(norm(e[0])))); med.add(singular(norm(p.f || p.n).split(" ")[0])); });
-    const vale = new Set(g.flatMap(v => cantidadesDichas([v.decir, v.quedan, v.alerta, v.diferencias, v.pregunta].filter(Boolean).join(" . "), med)).map(x => x[0])), otras = cantidadesDichas(dijo, med).filter(x => !vale.has(x[0])); return otras.length ? { quedo: g.map(v => v.decir).join(" "), otras } : null;
+    /* «se dañaron cuatro bananos y dime cuántos quedan»: lo que contestó la consulta también se puede decir */ const g = dichoHoy, vio = miradoHoy; dichoHoy = []; miradoHoy = []; if (!g.length || !dijo) return null; const med = new Set(["kilo", "litro", "gramo", "mililitro", "unidad", "libra", singular("dolares")]); Object.values(H.estado().prods).forEach(p => { (p.e || []).forEach(e => med.add(singular(norm(e[0])))); med.add(singular(norm(p.f || p.n).split(" ")[0])); });
+    const vale = new Set(g.concat(vio).flatMap(v => cantidadesDichas([v.decir, v.quedan, v.alerta, v.diferencias, v.pregunta].filter(Boolean).join(" . "), med)).map(x => x[0])), otras = cantidadesDichas(dijo, med).filter(x => !vale.has(x[0])); return otras.length ? { quedo: g.map(v => v.decir).join(" "), otras } : null;
   }
 
   /* «ya llegaron los vasos», «gastamos tres galones de cloro», «quedan dos cajas de leche»: cuentan algo que hay que anotar, aunque no lo pidan con una orden.

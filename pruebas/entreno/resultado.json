@@ -9,31 +9,31 @@
  },
  "practica": {
   "f": "2026-12-28",
-  "frases": 1113617,
-  "tareas": 755393,
-  "dias": 36872,
+  "frases": 1218907,
+  "tareas": 826893,
+  "dias": 40372,
   "mal": 28,
   "corregidas": 28,
   "semilla": 100000,
   "contabilidad": {
-   "frases": 445146,
-   "tareas": 300945,
+   "frases": 487246,
+   "tareas": 329548,
    "mal": 19,
-   "dias": 13957
+   "dias": 15287
   },
   "bodega": {
-   "frases": 446471,
-   "tareas": 232448,
+   "frases": 488661,
+   "tareas": 254345,
    "mal": 3,
-   "dias": 17365
+   "dias": 19010
   },
   "analista": {
-   "frases": 222000,
-   "tareas": 222000,
+   "frases": 243000,
+   "tareas": 243000,
    "mal": 6,
-   "dias": 5550,
+   "dias": 6075,
    "bien": 98.5,
-   "aIA": 1,
+   "aIA": 0.9,
    "otra": 0.6
   }
  }
