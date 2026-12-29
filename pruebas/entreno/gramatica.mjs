@@ -1,7 +1,7 @@
 /* Rex · cómo habla la gente. Cada renglón es una manera de pedir algo; (a|b) elige una, [x] puede ir o no, {P} se llena con datos.
    Nombres y proveedores son de ejemplo: el repositorio es público. */
 import { PRODUCTOS, MENU } from "../app/catalogo.js";
-import { MAS } from "./gramatica-mas.mjs"; import { GENTE } from "./gramatica-gente.mjs"; import { ANALISTA, FUTUROS, PORCIENTOS, PASADOS, PAREJAS, ESOSDIAS, IDEAS, HARIAS, HAGO, OFERTAS } from "./gramatica-analista.mjs";
+import { MAS } from "./gramatica-mas.mjs"; import { GENTE } from "./gramatica-gente.mjs"; import { CALLE, EQUIPOS, CLIENTES, HORAS, RAZONES, EVENTOS, PLATA, PLURALES, TRABAJOS } from "./gramatica-calle.mjs"; import { ANALISTA, FUTUROS, PORCIENTOS, PASADOS, PAREJAS, ESOSDIAS, IDEAS, HARIAS, HAGO, OFERTAS } from "./gramatica-analista.mjs";
 
 export const PERSONAS = "Ana|Rosa|Luis|Saúl|Marcela|Pedro|Carmen|Diego|Elena|Martín|Julia|Óscar|Paola|Andrés|Lucía|Jorge|Nelly|Ramiro|Rosario|Iván|Gabi|Pancho|Lola|Tomás".split("|");
 export const PROVEEDORES = "Don Manuel|la señora Rosita|Frutas La Huerta|Lácteos El Prado|Descartables Uno|Bodega Central|la Tía Carmita|el señor de la frutilla|el de la leche|la señora del plátano|Distribuidora Norte|el proveedor|don Pepe|la frutería|Plásticos Andinos|el señor del gas|Bebidas Sierra|doña Mercedes|el muchacho de las cremas|la imprenta".split("|");
@@ -31,12 +31,12 @@ let anotados = null; const dinero = R => { const [t, v] = dineroV(R); if (anotad
 const producto = R => { const n = uno(R, N_), p = uno(R, PRODN); if (R() < 0.62) { const e = uno(R, EMP), s = /^(un|una|1|medio|media)$/.test(n); return `${s && e[0].endsWith("a") && n === "un" ? "una" : s && !e[0].endsWith("a") && n === "una" ? "un" : n} ${s ? e[0] : e[1]} de ${p}`; } return `${n} ${p}`; };
 const SLOT = {
   P: producto, P2: R => producto(R) + (R() < 0.4 ? (R() < 0.5 ? " y " : ", ") + producto(R) : ""), p: R => uno(R, PRODN), M: dinero, G: R => uno(R, GASTOS), X: R => uno(R, PERSONAS), V: R => R() < 0.75 ? uno(R, PROVEEDORES) : uno(R, PERSONAS), L: R => uno(R, LUGARES), D: R => uno(R, PARA), B: R => uno(R, CAJAS), T: R => uno(R, PERIODOS), W: R => uno(R, DIAS_), N: R => uno(R, N_), O: R => uno(R, OPINA), Y: R => uno(R, RECORDAR), S: R => uno(R, PESTANAS), I: R => uno(R, SITIOS), Q: R => uno(R, QUEAVISO), K: R => uno(R, MEN), H: R => uno(R, HECHO), E: R => uno(R, EMP)[0], F: R => uno(R, FUTUROS), Z: R => uno(R, PORCIENTOS), A: R => uno(R, PASADOS), J: R => uno(R, ESOSDIAS),
-  IDEA: R => adentro(R, IDEAS), HARIAS: R => adentro(R, HARIAS), HAGO: R => adentro(R, HAGO), OFERTA: R => uno(R, OFERTAS)
+  IDEA: R => adentro(R, IDEAS), HARIAS: R => adentro(R, HARIAS), HAGO: R => adentro(R, HAGO), OFERTA: R => uno(R, OFERTAS), EQ: R => uno(R, EQUIPOS), CL: R => uno(R, CLIENTES), HR: R => uno(R, HORAS), PQ: R => uno(R, RAZONES), EV: R => uno(R, EVENTOS), MC: R => uno(R, PLATA), EE: R => uno(R, PLURALES), TR: R => uno(R, TRABAJOS)
 }, adentro = (R, l) => uno(R, l).replace(/\{(\w)\}/g, (m, k) => SLOT[k](R));
 /* Abre los (a|b), los [quizás] y los {datos} */
 export function abrir(R, s) {
   for (let v = 0; v < 40 && /[([]/.test(s); v++) s = s.replace(/\(([^()[\]]*)\)|\[([^()[\]]*)\]/, (m, a, b) => a !== undefined ? uno(R, a.split("|")) : R() < 0.5 ? uno(R, b.split("|")) : "");
-  if (s.includes("{C1}") || s.includes("{C2}")) { const c = PAREJAS[Math.floor(R() * PAREJAS.length)]; s = s.replace(/\{C1\}/g, c[0]).replace(/\{C2\}/g, c[1]); } return s.replace(/\{(\w+)\}/g, (m, k) => SLOT[k](R)).replace(/\bde en\b/g, "de").replace(/\ba el\b/g, "al").replace(/\bde el\b/g, "del").replace(/\s+/g, " ").replace(/\s+([,.?!])/g, "$1").trim();
+  if (s.includes("{C1}") || s.includes("{C2}")) { const c = PAREJAS[Math.floor(R() * PAREJAS.length)]; s = s.replace(/\{C1\}/g, c[0]).replace(/\{C2\}/g, c[1]); } return s.replace(/\{(\w+)\}/g, (m, k) => SLOT[k](R)).replace(/\bde en\b/g, "de").replace(/(?<![\p{L}\d])a el\b/gu, "al").replace(/\bde el\b/g, "del").replace(/\s+/g, " ").replace(/\s+([,.?!])/g, "$1").trim();
 }
 
 const PAGO = "[ con la caja| de la caja| por transferencia| con el efectivo guardado| con la tarjeta| en efectivo| desde el Pichincha| desde {B}| de {B}|, con {B}|, por transferencia|, de la caja|, con la tarjeta]";
@@ -95,6 +95,8 @@ export const FRASES = {
   ayuda: ["¿qué (puedes hacer|sabes hacer|haces|te puedo pedir|cosas haces)?", "(ayúdame|necesito ayuda|ayuda|échame una mano|me ayudas)[ con esto| por favor]", "¿cómo (funciona esto|te uso|se usa|hago para registrar|te pido las cosas)?", "(no entiendo|no sé cómo hacerlo|explícame cómo funciona|explícame esto)", "¿quién (eres|te hizo)?", "¿(cómo se anota|cómo registro|cómo hago para anotar) (un gasto|una compra|un envío|el cierre)?", "(dame|muéstrame) (ejemplos|un ejemplo)", "¿en qué me (puedes ayudar|ayudas)?"]
 };
 for (const M of [MAS, GENTE, ANALISTA]) for (const k in M) FRASES[k] = (FRASES[k] || []).concat(M[k]);
+/* Hasta aquí llegaba la gramática antes del 29-dic: lo que se guardó de examen de esos renglones sigue siendo el mismo, para comparar con justicia */
+export const HASTA = Object.fromEntries(Object.entries(FRASES).map(([k, v]) => [k, v.length])); for (const k in CALLE) FRASES[k] = (FRASES[k] || []).concat(CALLE[k]);
 /* Cómo se ensucia una frase cuando se dicta: muletillas, palabras repetidas, sin tildes, letras que suenan igual, comienzos cortados */
 const ANTES = "oye rex|rex|a ver|bueno|eh|este|ya|oye|rex, por favor|mira|ve|hola rex|disculpa|a ver rex|listo|entonces|verás".split("|"), DESPUES = "por favor|rex|gracias|nomás|pues|ya|de una|porfa|no más|please|¿sí?".split("|"), MEDIO = "eh|este|o sea|pues|mmm|digamos|como que".split("|");
 const SUENA = [["v", "b"], ["z", "s"], ["ll", "y"], ["qu", "k"], ["h", ""], ["ce", "se"], ["ci", "si"], ["ge", "je"]];

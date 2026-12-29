@@ -1,7 +1,7 @@
 /* Una copia para mirar solo el cerebro: datos inventados, sin voz, sin hoja y sin guardar nada.
    node construir.mjs --cerebro salida.html */
 import { PRODUCTOS, LUGARES, PREPARACIONES, MENU } from "./catalogo.js"; import { crearHerramientas } from "./herramientas.js"; import { crearCuentas } from "./cuentas.js"; import { crearMemoria } from "./memoria.js";
-import { crearInstinto, lexico } from "./red.js"; import datos from "./cerebro-datos.js"; import { crearCerebro } from "./cerebro-ui.js"; import { diaDeEjemplo, contaDeEjemplo } from "./practica.js"; import { leerSkill } from "./agentes.js"; import logo from "../../codigo/assets/logo.webp";
+import { crearInstinto, lexico, de64 } from "./red.js"; import datos from "./cerebro-datos.js"; import { crearCerebro } from "./cerebro-ui.js"; import { diaDeEjemplo, contaDeEjemplo } from "./practica.js"; import { leerSkill } from "./agentes.js"; import logo from "../../codigo/assets/logo.webp";
 import orquestador from "../agentes/orquestador.md"; import voz from "../agentes/voz.md"; import bodega from "../agentes/bodega.md"; import produccion from "../agentes/produccion.md"; import local from "../agentes/local.md"; import compras from "../agentes/compras.md"; import conteos from "../agentes/conteos.md"; import auditor from "../agentes/auditor.md";
 import oficina from "../agentes/oficina.md"; import contabilidad from "../agentes/contabilidad.md"; import pagina from "../agentes/pagina.md"; import acuerdo from "../agentes/acuerdo.md"; import contador from "../agentes/contador.md"; import navegante from "../agentes/navegante.md";
 
@@ -9,7 +9,8 @@ const cfg = { lugares: LUGARES, productos: PRODUCTOS, personas: [], preps: PREPA
 let ver = 0; const ctx = { cfg, eventos: () => app.eventos, guardar: v => { app.eventos = app.eventos.concat(v); ver++; }, lugar: () => null, fuente: "voz", version: () => ver };
 const H = crearHerramientas(ctx), cuentas = crearCuentas({ ctx, H }); cuentas.poner(contaDeEjemplo(cfg));
 lexico({ productos: PRODUCTOS.flatMap(p => [p.n, ...(p.sin || [])]).filter(Boolean), personas: ["Ana", "Luis", "Marcela", "Rosa", "Saúl", "Carmen", "Diego", "Elena"], menu: MENU.map(m => m.n) });
-const instinto = crearInstinto(datos), memoria = crearMemoria({ ctx, H, cuentas, instinto });
+const instinto = crearInstinto(datos); { const g = document.getElementById("redg"); if (g) { instinto.ponerGrande(de64(g.textContent.trim())); g.remove(); } }
+const memoria = crearMemoria({ ctx, H, cuentas, instinto });
 /* recuerdos de ejemplo, para que se vea cómo se guardan y qué agente los usa */
 [["A Rosa se le paga los viernes", "contabilidad"], ["Ana gana 15 el día y los sábados 25", "contabilidad"], ["El hielo se paga con la caja", "contabilidad"], ["El arriendo se paga el 5 de cada mes", "contabilidad"], ["Las tapas se compran a Carmen", "contabilidad"], ["La mora se guarda siempre en el congelador", ""], ["Los vasos grandes llegan los martes", ""], ["La frutilla madura va primero a producción", ""], ["No se recibe leche sin fecha", ""]].forEach(([texto, ag], i) => memoria.guardar({ texto, ag, quien: i % 2 ? "Luis" : "Marcela" }));
 

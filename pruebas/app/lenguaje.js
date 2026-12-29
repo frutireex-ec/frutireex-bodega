@@ -3,18 +3,19 @@
 
 export const r3 = n => Math.round((+n + Number.EPSILON) * 1000) / 1000;
 
-export function norm(s) {
-  return String(s == null ? "" : s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9.,/ ]+/g, " ").replace(/(\D)[.,](?=\D|$)/g, "$1 ").replace(/\s+/g, " ").trim();
-}
+/* Lo que se pregunta mil veces se calcula una sola: estas cuentas siempre dan lo mismo para la misma palabra, y así Rex contesta más rápido */
+const recordando = (f, tope = 20000, largo = 300) => { const M = new Map(); return k => { let r = M.get(k); if (r === undefined) { r = f(k); if (k.length < largo) { if (M.size >= tope) M.clear(); M.set(k, r); } } return r; }; };
+const norm0 = recordando(s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9.,/ ]+/g, " ").replace(/(\D)[.,](?=\D|$)/g, "$1 ").replace(/\s+/g, " ").trim());
+export function norm(s) { return norm0(s == null ? "" : typeof s === "string" ? s : String(s)); }
 /* «baldes» → «balde», «luces» → «luz», «leches» → «leche» */
-export function singular(w) {
-  if (w.length <= 3) return w;
+export function singular(w) { return w.length <= 3 ? w : singular0(w); }
+const singular0 = recordando(w => {
   if (/ces$/.test(w)) return w.slice(0, -3) + "z";
   if (/(ones|ales|eles|iles|oles|ules|ores|eres|ares|ades|enes|anes|unes|ines|ises|eses)$/.test(w)) return w.slice(0, -2);
   if (/s$/.test(w) && !/(ss|us|is)$/.test(w)) return w.slice(0, -1);
   return w;
-}
+});
 export const tokens = s => norm(s).split(" ").filter(Boolean).map(singular);
 
 /* ───────────── Números ───────────── */
@@ -155,30 +156,33 @@ export function comoSeDijo(p, it) {
 /* ───────────── Búsqueda de productos ───────────── */
 /* Como suena, no como se escribe: «Queila» y «Keyla», «Talia» y «Thalía» */
 export const suenaA = x => norm(x).replace(/ /g, "").replace(/qu/g, "k").replace(/gu(?=[ei])/g, "g").replace(/c(?=[ei])/g, "s").replace(/ch/g, "x").replace(/c/g, "k").replace(/z/g, "s").replace(/v/g, "b").replace(/h/g, "").replace(/^j(?=u)/, "y").replace(/ll/g, "y").replace(/y(?![aeiou])/g, "i").replace(/(.)\1+/g, "$1");
+let F0 = new Int32Array(64), F1 = new Int32Array(64), F2 = new Int32Array(64);
 export function distancia(a, b, tope) {
-  if (a === b) return 0; if (Math.abs(a.length - b.length) > tope) return tope + 1;
-  let ant = Array.from({ length: b.length + 1 }, (_, i) => i), ant2 = null;
-  for (let i = 1; i <= a.length; i++) {
-    const act = [i]; let min = i;
-    for (let j = 1; j <= b.length; j++) {
-      let v = Math.min(ant[j] + 1, act[j - 1] + 1, ant[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-      if (ant2 && i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, ant2[j - 2] + 1);
+  if (a === b) return 0; const n = a.length, m = b.length; if (Math.abs(n - m) > tope) return tope + 1;
+  if (m + 1 > F0.length) { F0 = new Int32Array(m + 33); F1 = new Int32Array(m + 33); F2 = new Int32Array(m + 33); }
+  let ant2 = F0, ant = F1, act = F2; for (let j = 0; j <= m; j++) ant[j] = j;
+  for (let i = 1; i <= n; i++) {
+    const x = a.charCodeAt(i - 1), x0 = i > 1 ? a.charCodeAt(i - 2) : -1; let min = act[0] = i;
+    for (let j = 1; j <= m; j++) {
+      const y = b.charCodeAt(j - 1); let v = ant[j - 1] + (x === y ? 0 : 1); if (ant[j] + 1 < v) v = ant[j] + 1; if (act[j - 1] + 1 < v) v = act[j - 1] + 1;
+      if (i > 1 && j > 1 && x === b.charCodeAt(j - 2) && x0 === y && ant2[j - 2] + 1 < v) v = ant2[j - 2] + 1;
       act[j] = v; if (v < min) min = v;
     }
-    if (min > tope) return tope + 1; ant2 = ant; ant = act;
+    if (min > tope) return tope + 1; const z = ant2; ant2 = ant; ant = act; act = z;
   }
-  return ant[b.length];
+  return ant[m];
 }
 /* «crema» y «krema», «boca» y «voca»: letras que suenan igual en Ecuador */
-export const suena = w => w.replace(/v/g, "b").replace(/z|c(?=[ei])/g, "s").replace(/ll/g, "y").replace(/qu(?=[ei])/g, "k").replace(/c(?!h)/g, "k").replace(/h/g, "").replace(/g(?=[ei])/g, "j").replace(/x/g, "s").replace(/(.)\1/g, "$1");
+export const suena = recordando(w => w.replace(/v/g, "b").replace(/z|c(?=[ei])/g, "s").replace(/ll/g, "y").replace(/qu(?=[ei])/g, "k").replace(/c(?!h)/g, "k").replace(/h/g, "").replace(/g(?=[ei])/g, "j").replace(/x/g, "s").replace(/(.)\1/g, "$1"));
 const VACIAS = new Set("de del la el los las un una para por con en y a al lo su sus mas".split(" "));
 
+/* Las maneras de nombrar un producto y cómo suenan: cambian solo si le cambian el nombre */
+const formasDicho = recordando(k => [...new Set(k.split("\n").map(x => tokens(x).filter(w => !VACIAS.has(w)).join(" ")).filter(Boolean))].map(f => [f, suena(f.replace(/ /g, ""))]), 4000, 2000);
 export function indice(prods) {
   const filas = [];
   for (const p of prods) {
     if (p.act === false) continue;
-    const formas = new Set([p.n, p.f || "", ...(p.sin || [])].map(x => tokens(x).filter(w => !VACIAS.has(w)).join(" ")).filter(Boolean));
-    for (const f of formas) filas.push({ id: p.id, f, t: f.split(" "), s: suena(f.replace(/ /g, "")) });
+    for (const [f, s] of formasDicho(p.n + "\n" + (p.f || "") + "\n" + (p.sin || []).join("\n"))) filas.push({ id: p.id, f, t: f.split(" "), s });
   }
   return filas;
 }
@@ -316,7 +320,7 @@ export function dichos(texto, formas) {
   const MD = "(?:" + [...MEDIDAS].sort((a, b) => b.length - a.length).join("|") + ")", oraciones = w.join(" ").split(" . "), pon = (n, m, como, crudo) => { if (n != null && isFinite(n)) out.push(Object.assign({ n: r3(n), m: m || "", como }, como === "medida" && !crudo && n === 1 ? { sup: true } : {})); /* sup: «la olla de chocolate», nadie dijo «una» */ if (/^\d{1,3}\.\d{3}$/.test(crudo || "")) out.push({ n: r3(+crudo), m: m || "", como }); }, sigue = (t, x, n, k) => { const b = t.slice(0, x.index); return new RegExp(`(?: |^)${N1}(?: y)?${n ? "" : "(?: de)?"}$`).test(b) || (k && /^(medi|un cuarto|cuarto|tres cuartos)/.test(n || "") && new RegExp(` (?:${[...MEDIDAS].join("|")}) y$`).test(b)); }; /* ¿el número empezó antes? */
   /* «cuatro vasos medium, cuatro baldes y medio de frutilla»: los vasos ya tienen su cantidad, dichos como «vasos medium» o solo como «medium»; los baldes son de lo que sigue */
   for (const o of oraciones) { const ya = new Set(); for (const f of fs) {
-    const t = tapa.reduce((s, re) => s.replace(re, " otracosa"), " " + o + " "), P = "(?<p>" + f.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, " (?:de )?(?:la |el )?") + ")", ART = "(?: la| el| los| las)?", VERBO = "(?: ,)?(?: (?:es|son|eran?|hay|queda|quedan|sobro|sobraron|tengo|van|,))*", fin = x => x.index + x[0].lastIndexOf(x.groups.p) + x.groups.p.length;
+    const t = tapa.reduce((s, re) => s.replace(re, " otracosa"), " " + o + " "), P = "(?<p>" + f.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, " (?:(?:de|en|con|para) )?(?:la |el )?") + ")", /* «leche en polvo» */ ART = "(?: la| el| los| las)?", VERBO = "(?: ,)?(?: (?:es|son|eran?|hay|queda|quedan|sobro|sobraron|tengo|van|,))*", fin = x => x.index + x[0].lastIndexOf(x.groups.p) + x.groups.p.length;
     const todo = (re, g) => { let x; const R = new RegExp(re, "g"); while ((x = R.exec(t))) { g(x, x.groups); R.lastIndex = x.index + 1; } };
     /* 2 kilos y medio (grandes) de fresa · 1 caja durazno · kilo y medio de crema · la olla de chocolate */
     todo(` (?:(?<n>${NN})(?: de)? )?(?<m>${MD})${COLA}(?: [a-z]+)? de${ART} ${P} | (?<n2>${NN}) (?<m2>${MD}) ${P.replace("?<p>", "?<p2>")} `, (x, g) => { if (g.p2) { x.groups.p = g.p2; g.p = g.p2; g.n = g.n2; g.m = g.m2; } if (sigue(t, x, g.n)) return; ya.add(fin(x)); pon((g.n ? numero(g.n) : 1) + mas(g.c), g.m, "medida", g.n); });

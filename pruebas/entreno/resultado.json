@@ -1,37 +1,37 @@
 {
  "examen": {
-  "frases": 269,
-  "quien": 88.5,
-  "que": 79.2,
-  "segura": 65.1,
-  "acierta": 94.3,
-  "aQuien": 96
+  "frases": 355,
+  "quien": 82.8,
+  "que": 77.2,
+  "segura": 76.3,
+  "acierta": 89.3,
+  "aQuien": 93.7
  },
  "practica": {
-  "f": "2026-12-28",
-  "frases": 1218907,
-  "tareas": 826893,
-  "dias": 40372,
-  "mal": 28,
-  "corregidas": 28,
-  "semilla": 100000,
+  "f": "2026-12-29",
+  "frases": 2121992,
+  "tareas": 1426554,
+  "dias": 70603,
+  "mal": 44,
+  "corregidas": 44,
+  "semilla": 600000,
   "contabilidad": {
-   "frases": 487246,
-   "tareas": 329548,
-   "mal": 19,
-   "dias": 15287
+   "frases": 866201,
+   "tareas": 586250,
+   "mal": 32,
+   "dias": 27267
   },
   "bodega": {
-   "frases": 488661,
-   "tareas": 254345,
-   "mal": 3,
-   "dias": 19010
+   "frases": 865791,
+   "tareas": 450304,
+   "mal": 5,
+   "dias": 33586
   },
   "analista": {
-   "frases": 243000,
-   "tareas": 243000,
-   "mal": 6,
-   "dias": 6075,
+   "frases": 390000,
+   "tareas": 390000,
+   "mal": 7,
+   "dias": 9750,
    "bien": 98.5,
    "aIA": 0.9,
    "otra": 0.6

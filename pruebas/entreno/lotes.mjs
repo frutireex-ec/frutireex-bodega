@@ -1,0 +1,12 @@
+/* Rex · escribe las frases para entreno/red.c: cada una con su clase, el agente que la atiende y sus rasgos (los mismos de app/red.js).
+   node entreno/lotes.mjs salida.bin frases semilla [parte de Gemini=0.5]      una tanda para practicar
+   EXAMENES=1 node entreno/lotes.mjs carpeta                                    los exámenes: frases que nunca se practican */
+import fs from "fs"; import path from "path"; import { fileURLToPath } from "url";
+import * as Red from "../app/red.js"; import { juntar, partir } from "./datos.mjs"; import { EXAMEN } from "./examen.mjs"; import { LISTAS } from "./gramatica.mjs";
+const aqui = path.dirname(fileURLToPath(import.meta.url)), [, , SAL, N, SEM, IA = "0.5"] = process.argv, { COSAS, QUIENES, PIDE } = Red, { aprende, examen, nuevos } = partir(); Red.lexico({ productos: LISTAS.PRODN, personas: LISTAS.PERSONAS, menu: LISTAS.MEN });
+/* clase (1 byte), agente (1), cuántos rasgos (2) y cada rasgo: su huella (4) y su peso (4) */
+function escribir(sal, v) { const B = [], T = []; for (const z of v) { const que = COSAS.indexOf(z.k), m = que < 0 ? null : Red.rasgos(z.t); if (!m || !m.size) continue; const b = Buffer.alloc(4 + m.size * 8); b.writeUInt8(que, 0); b.writeUInt8(QUIENES.indexOf(PIDE[z.k]), 1); b.writeUInt16LE(m.size, 2); let o = 4; m.forEach((x, k) => { b.writeUInt32LE(Red.h32(k), o); b.writeFloatLE(x, o + 4); o += 8; }); B.push(b); T.push([z.t, z.k]); } fs.writeFileSync(sal, Buffer.concat(B)); fs.writeFileSync(sal.replace(/\.bin$/, ".json"), JSON.stringify(T)); return T.length; }
+/* Un examen escrito aparte: «clase=frase|frase|…» */
+export const examenDe = f => fs.readFileSync(path.join(aqui, f), "utf8").split("\n").filter(l => /^[a-z_]+=/.test(l)).flatMap(l => { const [k, ...r] = l.split("="); return r.join("=").split("|").map(t => ({ k, t: t.trim() })); }).filter(z => z.t);
+if (process.env.EXAMENES) { const cual = Object.fromEntries(COSAS.map(k => [k, examen[k].concat(nuevos[k])])), E = { maneras: juntar(5000, { semilla: 901, cual, dias: 0 }), dias: juntar(2500, { semilla: 1701, dias: 1 }), amano: Object.entries(EXAMEN).flatMap(([k, v]) => v.map(t => ({ t, k }))), gemini: examenDe("examen-gemini-c.txt") }; fs.writeFileSync(path.join(SAL, "examenes.txt"), Object.entries(E).map(([k, v]) => { const f = path.join(SAL, k + ".bin"); escribir(f, v); return `${k} ${f}\n`; }).join("")); }
+else console.log(escribir(SAL, juntar(+N, { semilla: +SEM, cual: aprende, ia: +IA })));
